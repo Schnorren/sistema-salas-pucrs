@@ -70,7 +70,7 @@ export function itensDaAgenda(slots) {
 // qual deles é o atual, o nome da disciplina e a troca de sala que vale nele.
 // `continua` = mesmo bloco de aula do segmento anterior (troca que cobre só
 // parte da aula divide o bloco em dois).
-export function blocosDaFaixa(slots, trocas, chaves) {
+export function blocosDaFaixa(slots, trocas, chaves, avisos) {
   let chaveAnterior = null;
   return segmentosDaLinha(slots, trocas).map((seg) => {
     const continua = !!seg.chave && seg.chave === chaveAnterior;
@@ -87,6 +87,7 @@ export function blocosDaFaixa(slots, trocas, chaves) {
       nome: primeiro.aulaParseada?.nomeAula || primeiro.nome || '',
       troca: seg.tipo === 'troca' ? trocaDoSlot(primeiro, trocas) : null,
       chaves: chaves?.[seg.chave] || [],
+      avisos: avisos?.[seg.chave] || [],
     };
   });
 }

@@ -253,7 +253,27 @@ test('avisoVale: aviso antigo (sala em texto livre) casa por sala, data e perío
   assert.equal(chavesDaAula([antigo, base], bloco, '2026-11-18').length, 2);
 });
 
+test('avisoVale: datas avulsas valem só nelas, também para o aviso geral ligado à aula', () => {
+  const avulsas = { ...base, tipo: 'GERAL', titulo: 'Precisa de câmera', data_prevista: '2026-11-18', data_fim: '2026-12-02', datas: ['2026-12-02', '2026-11-18'] };
+  assert.equal(avisoVale(avulsas, bloco, '2026-11-18'), true);
+  assert.equal(avisoVale(avulsas, bloco, '2026-12-02'), true);
+  assert.equal(avisoVale(avulsas, bloco, '2026-11-25'), false); // entre as duas, mas não é uma delas
+  assert.equal(chavesDaAula([avulsas], bloco, '2026-12-02').length, 1);
+});
+
+test('avisoVale: evento fora da grade (sem aula_chave) casa por sala + data + períodos quando o PDF chegar', () => {
+  const evento = { sala_id: '201', disciplina: 'Aula magna', periodo: 'B', aula_chave: null, datas: ['2026-11-18', '2026-12-02'], data_prevista: '2026-11-18', data_fim: '2026-12-02', recorrente: false };
+  assert.equal(avisoVale(evento, bloco, '2026-11-18'), true);
+  assert.equal(avisoVale(evento, bloco, '2026-12-02'), true);
+  assert.equal(avisoVale(evento, bloco, '2026-11-25'), false);
+  assert.equal(avisoVale({ ...evento, periodo: 'EF' }, bloco, '2026-11-18'), false);
+  assert.equal(avisoVale({ ...evento, sala_id: '2010' }, bloco, '2026-11-18'), false);
+  // aviso geral sem aula nem data nunca casa
+  assert.equal(avisoVale({ tipo: 'GERAL', titulo: 'x' }, bloco, '2026-11-18'), false);
+});
+
 test('vigenciaDoAviso', () => {
+  assert.equal(vigenciaDoAviso({ ...base, datas: ['2026-12-02', '2026-11-18'] }), '18/11 · 02/12');
   assert.equal(vigenciaDoAviso(base), '18/11/2026');
   assert.equal(vigenciaDoAviso({ ...base, recorrente: true, data_fim: null }), 'Toda quarta · desde 18/11 · por tempo indeterminado');
   assert.equal(vigenciaDoAviso({ ...base, recorrente: true, data_fim: '2026-12-02' }), 'Toda quarta · desde 18/11 · até 02/12/2026');

@@ -17,18 +17,19 @@ class AvisosRepository {
         return data || [];
     }
 
-    // Encerra as autorizações de chave cuja vigência já passou: uma data só
-    // (data_prevista < hoje) ou vigência com data_fim < hoje. Sem data_fim
-    // (indeterminada) nunca vence. Vai para o histórico, não é apagada.
-    async encerrarChavesVencidas(predio_id, hojeISO, dados) {
+    // Encerra os registros cuja vigência já passou: autorização de chave ou aviso
+    // ligado a aula/evento. Vence quando data_fim (última data da vigência, ou
+    // última das datas avulsas) < hoje; sem data_fim, uma data só (formato antigo)
+    // vence com data_prevista < hoje. Indeterminado (recorrente sem data_fim) e
+    // aviso sem data nunca vencem. Vai para o histórico, não é apagado.
+    async encerrarVencidos(predio_id, hojeISO, dados) {
         this._assertPredio(predio_id);
         const { data, error } = await supabase
             .from('avisos')
             .update(dados)
             .eq('predio_id', predio_id)
-            .eq('tipo', 'CHAVE')
             .eq('status', 'ATIVO')
-            .or(`and(recorrente.eq.false,data_prevista.lt.${hojeISO}),and(recorrente.eq.true,data_fim.lt.${hojeISO})`)
+            .or(`data_fim.lt.${hojeISO},and(data_fim.is.null,recorrente.eq.false,data_prevista.lt.${hojeISO})`)
             .select('id');
         if (error) throw error;
         return (data || []).length;

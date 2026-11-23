@@ -10,7 +10,7 @@ import { OVERLAY, CARTAO, BOTAO, BOTAO_PRIMARIO, BOTAO_PERIGO } from '../utils/e
 // aula = bloco de blocoDaChave() + { data, semana } da ocorrência exibida.
 // No celular abre como painel que sobe de baixo (classes modal-* em
 // src/celular.css) e sem "Reimprimir": o aviso sai pelo computador.
-export default function ModalAulaTroca({ aula, registros = [], temLivres, chaves = [], canEditGrade, desfazendo, onFechar, onTrocar, onDesfazer, onImprimir }) {
+export default function ModalAulaTroca({ aula, registros = [], temLivres, chaves = [], avisos = [], canEditGrade, desfazendo, onFechar, onTrocar, onDesfazer, onImprimir }) {
   const celular = useCelular(); // painel que sobe: tocar fora fecha (só no celular)
   const temTroca = registros.length > 0;
 
@@ -42,6 +42,18 @@ export default function ModalAulaTroca({ aula, registros = [], temLivres, chaves
               <div key={c.id}>
                 <b>{c.aluno_nome}</b> · <span style={{ color: 'var(--muted)' }}>{vigenciaDoAviso(c)}</span>
                 {c.descricao && <div style={{ color: 'var(--muted)' }}>{c.descricao}</div>}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {avisos.length > 0 && (
+          <div style={{ marginTop: '16px', padding: '12px 14px', borderRadius: '8px', background: 'rgba(109, 40, 217, 0.16)', border: '1px solid rgba(139, 92, 246, 0.55)', color: 'var(--text)', fontSize: '13px', lineHeight: 1.7 }}>
+            <div style={{ fontWeight: 'bold', color: '#a78bfa' }}>⚠️ {avisos.length > 1 ? 'Avisos desta aula' : 'Aviso desta aula'}</div>
+            {avisos.map(a => (
+              <div key={a.id} style={{ marginTop: '4px' }}>
+                <b>{a.titulo}</b>{a.prioridade === 'ALTA' && <span style={{ color: 'var(--red)', fontWeight: 'bold' }}> · Urgente</span>}
+                {a.descricao && <div style={{ color: 'var(--muted)', whiteSpace: 'pre-wrap' }}>{a.descricao}</div>}
               </div>
             ))}
           </div>
