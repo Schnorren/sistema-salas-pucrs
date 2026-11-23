@@ -356,21 +356,31 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
     );
   }, [dataProcessed, filtro]);
 
-  // Autorizações de chave por aula (aulaUniqueKey → avisos) na DATA do dia exibido
-  // (próxima ocorrência dele). Uma passada por render do dia, não por célula.
-  const chavesPorAula = useMemo(() => {
-    const mapa = {};
-    const lista = avisosAtivos?.chaves;
-    if (!podeVerChaves || !lista?.length || !dataProcessed?.timeline) return mapa;
+  // Autorizações de chave e avisos ligados a uma aula/evento, por aula
+  // (aulaUniqueKey → registros), na DATA do dia exibido (próxima ocorrência dele).
+  // Uma passada por render do dia, não por célula. Aviso sem aula/evento não tem
+  // data e fica só no Mural.
+  const { chavesPorAula, avisosPorAula } = useMemo(() => {
+    const chaves = {};
+    const avisos = {};
+    const listaChaves = avisosAtivos?.chaves || [];
+    const listaAvisos = (avisosAtivos?.gerais || []).filter(a => a.data_prevista);
+    if (!podeVerChaves || !dataProcessed?.timeline || (!listaChaves.length && !listaAvisos.length)) return { chavesPorAula: chaves, avisosPorAula: avisos };
     const dataISO = getProximaOcorrencia(day).data;
+    const vistas = new Set();
     for (const linha of dataProcessed.timeline) {
       for (const slot of linha.slots) {
-        if (!slot.ocupado || mapa[slot.aulaUniqueKey]) continue;
-        const achadas = chavesDaAula(lista, { chave: slot.aulaUniqueKey, sala: linha.sala, periodos: slot.periodos }, dataISO);
-        if (achadas.length) mapa[slot.aulaUniqueKey] = achadas;
+        const k = slot.aulaUniqueKey;
+        if (!slot.ocupado || vistas.has(k)) continue;
+        vistas.add(k);
+        const bloco = { chave: k, sala: linha.sala, periodos: slot.periodos };
+        const c = chavesDaAula(listaChaves, bloco, dataISO);
+        const a = chavesDaAula(listaAvisos, bloco, dataISO);
+        if (c.length) chaves[k] = c;
+        if (a.length) avisos[k] = a;
       }
     }
-    return mapa;
+    return { chavesPorAula: chaves, avisosPorAula: avisos };
   }, [avisosAtivos, podeVerChaves, dataProcessed, day]);
 
   // Trocas de hoje até 6 dias à frente, em ordem — a mesma seleção do badge da
@@ -490,6 +500,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
           registros={registrosAula}
           temLivres={periodosSemTroca.length > 0}
           chaves={chavesPorAula[aulaAberta.chave] || []}
+          avisos={avisosPorAula[aulaAberta.chave] || []}
           canEditGrade={canEditGrade}
           desfazendo={removerTrocaMutation.isPending}
           onFechar={() => setAulaAberta(null)}
@@ -580,7 +591,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
             {filteredTimeline.length === 0 ? (
               <div className="empty-st">Nenhuma sala ou aula encontrada para "{filtro}".</div>
             ) : (
-              <MiniGrade linhas={filteredTimeline} periodos={dataProcessed.periodosCabecalho} trocas={trocasAtivas} chaves={chavesPorAula} onAbrirSala={abrirSala} onAbrirAula={abrirAula} />
+              <MiniGrade linhas={filteredTimeline} periodos={dataProcessed.periodosCabecalho} trocas={trocasAtivas} chaves={chavesPorAula} avisos={avisosPorAula} onAbrirSala={abrirSala} onAbrirAula={abrirAula} />
             )}
           </>
         )}
@@ -690,12 +701,13 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
                     const temTroca = slot.ocupado ? registroNoPeriodo(trocasAtivas, slot.aulaUniqueKey, slot.periodos, slot.periodo) : null;
                     const isSequenceAgora = !!slot.isSequenceAgora;
                     const chavesDoSlot = slot.ocupado ? chavesPorAula[slot.aulaUniqueKey] : null;
+                    const avisosDoSlot = slot.ocupado ? avisosPorAula[slot.aulaUniqueKey] : null;
 
                     const isSearchMatch = termoNormalizado && slot.ocupado && slot.nomeNorm.includes(termoNormalizado);
                     const isRoomMatch = termoNormalizado && linha.salaNorm.includes(termoNormalizado);
 
                     const tooltip = slot.ocupado
-                        ? `${slot.nome}\nPeríodos: ${slot.periodosStr}\nHorário: ${slot.horarioStr}${chavesDoSlot ? `\n🔑 Chave autorizada: ${chavesDoSlot.map(c => c.aluno_nome).join(', ')}` : ''}\n\n${canEditGrade ? 'Clique para ver a aula ou trocar de sala' : 'Clique para ver a aula'}`
+                        ? `${slot.nome}\nPeríodos: ${slot.periodosStr}\nHorário: ${slot.horarioStr}${chavesDoSlot ? `\n🔑 Chave autorizada: ${chavesDoSlot.map(c => c.aluno_nome).join(', ')}` : ''}${avisosDoSlot ? `\n⚠️ Aviso: ${avisosDoSlot.map(a => a.titulo).join(' | ')}` : ''}\n\n${canEditGrade ? 'Clique para ver a aula ou trocar de sala' : 'Clique para ver a aula'}`
                         : `Livre (${slot.horario})`;
 
                     return (
@@ -721,6 +733,12 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
                         {temTroca && (
                             <div style={{ position: 'absolute', top: 0, left: 0, right: 0, background: 'var(--red)', color: '#fff', fontSize: '8px', fontWeight: 'bold', textAlign: 'center', padding: '2px 0', zIndex: 2 }}>
                                 🔁 P.{temTroca.predio_destino} - SL.{temTroca.sala_destino}
+                            </div>
+                        )}
+
+                        {avisosDoSlot && (
+                            <div className={`tl-aviso${chavesDoSlot ? ' com-chave' : ''}`} title={`Aviso: ${avisosDoSlot.map(a => a.titulo).join(' | ')}`}>
+                                ⚠️ {avisosDoSlot[0].titulo}{avisosDoSlot.length > 1 ? ` +${avisosDoSlot.length - 1}` : ''}
                             </div>
                         )}
 

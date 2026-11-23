@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { vigenciaDoAviso } from '../utils/aulasDoDia';
 import { useQuery } from '@tanstack/react-query';
 import { usePredio } from '../contexts/PredioContext';
 import { lerResposta as parseResponse } from '../utils/api';
@@ -87,6 +88,9 @@ export default function ModalHistoricoAvisos({ onClose, session, acesso }) {
                                     <tr key={item.id} style={{ borderBottom: '1px solid #1e293b', color: '#cbd5e1' }}>
                                         <td style={{ padding: '12px 8px', color: '#f8fafc' }}>
                                             {item.tipo === 'CHAVE' ? `Sala ${item.sala_id} - ${item.aluno_nome}` : item.titulo}
+                                            {item.tipo === 'GERAL' && item.data_prevista && (
+                                                <div style={{ fontSize: '12px', color: '#94a3b8', marginTop: '2px' }}>Sala {item.sala_id} · {item.disciplina} · {vigenciaDoAviso(item)}</div>
+                                            )}
                                         </td>
                                         <td style={{ padding: '12px 8px' }}>{formatarDataHora(item.concluido_em)}</td>
                                         {abaAtiva === 'GERAL' && (

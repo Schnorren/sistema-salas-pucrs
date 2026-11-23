@@ -1,21 +1,10 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { useUI } from '../contexts/UIContext';
 import { getDataSaoPaulo } from '../../backend_core/utils/timeHelpers';
 import { useGrade } from '../hooks/useGrade';
-import { buscarAulasPorNome, diaDaData } from '../utils/aulasDoDia';
-
-const inputStyle = {
-    width: '100%', padding: '10px 14px',
-    border: '1px solid #334155', borderRadius: '6px',
-    fontSize: '14px', fontFamily: 'inherit', outline: 'none',
-    background: '#0f172a', color: '#f1f5f9', boxSizing: 'border-box'
-};
-
-const labelStyle = {
-    display: 'block', fontSize: '12px', fontWeight: 'bold',
-    color: '#94a3b8', marginBottom: '6px',
-    textTransform: 'uppercase', letterSpacing: '0.05em'
-};
+import { alvoInicial, aulasEscolhidas, erroDoAlvo, payloadDoAlvo, descricaoDeQuando } from '../utils/alvoAviso';
+import { EscolhaDoAlvo, QuandoVale } from './SeletorAlvoAviso';
+import { inputStyle, labelStyle } from '../utils/estilosAviso';
 
 export default function ModalNovoAviso({ onClose, onSave, isPending, predioId }) {
     const { toast } = useUI();
@@ -23,48 +12,26 @@ export default function ModalNovoAviso({ onClose, onSave, isPending, predioId })
     const [formData, setFormData] = useState({});
     const handleChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
 
-    // Autorização de chave: começa pela AULA (busca na grade do prédio) e depois
-    // diz quem retira e até quando vale.
+    // Os dois tipos dizem a que aula ou evento se referem e em que datas: na
+    // autorização de chave é obrigatório (aula da grade ou evento fora da grade);
+    // no aviso/intercorrência é opcional ("Nenhuma" = aviso geral, como sempre foi).
     const { dados: grade } = useGrade(predioId || '');
-    const [busca, setBusca] = useState('');
-    const [escolhidas, setEscolhidas] = useState({}); // chave -> bloco
-    const [vigencia, setVigencia] = useState('DATA');
+    const [alvo, setAlvo] = useState(() => alvoInicial('AULA'));
     const hoje = (() => { const d = getDataSaoPaulo(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
-    const [dataInicio, setDataInicio] = useState('');
-    const [dataFim, setDataFim] = useState('');
 
-    const resultados = useMemo(() => buscarAulasPorNome(grade?.grade, busca).slice(0, 60), [grade, busca]);
-    const grupos = useMemo(() => {
-        const m = new Map();
-        for (const b of resultados) m.set(b.nomeAula, [...(m.get(b.nomeAula) || []), b]);
-        return [...m.entries()];
-    }, [resultados]);
-    const lista = Object.values(escolhidas);
-    const alternar = (b) => setEscolhidas(e => {
-        const n = { ...e };
-        if (n[b.chave]) delete n[b.chave]; else n[b.chave] = b;
-        return n;
-    });
-    const alternarGrupo = (blocos) => setEscolhidas(e => {
-        const n = { ...e };
-        const todas = blocos.every(b => n[b.chave]);
-        blocos.forEach(b => { if (todas) delete n[b.chave]; else n[b.chave] = b; });
-        return n;
-    });
+    const trocarTipo = (novo) => {
+        setTipo(novo);
+        // chave sempre tem alvo; aviso começa sem (e sai de "Nenhuma" só se a pessoa quiser)
+        setAlvo(a => (novo === 'GERAL' ? (a.modo === 'AULA' && !aulasEscolhidas(a).length ? { ...a, modo: 'NENHUM' } : a) : (a.modo === 'NENHUM' ? { ...a, modo: 'AULA' } : a)));
+    };
 
-    const inicio = vigencia === 'DATA' ? dataInicio : (dataInicio || hoje);
-    const diasDasAulas = [...new Set(lista.map(b => b.dia))];
-    const diaDaDataEscolhida = diaDaData(inicio);
-    const diaConfere = vigencia !== 'DATA' || !inicio || diasDasAulas.every(d => d === diaDaDataEscolhida);
-
-    const resumo = lista.length && formData.aluno_nome?.trim() ? (() => {
-        const quando = diasDasAulas.map(d => d.toLowerCase()).join(' e ');
-        const salas = [...new Set(lista.map(b => b.sala))].join(', ');
-        const ate = vigencia === 'DATA' ? (inicio ? `em ${inicio.split('-').reverse().join('/')}` : '')
-            : vigencia === 'PERIODO' ? (dataFim ? `toda semana (${quando}) até ${dataFim.split('-').reverse().join('/')}` : '')
-            : `toda semana (${quando}), por tempo indeterminado`;
-        return ate ? `${formData.aluno_nome.trim()} poderá retirar a chave da sala ${salas} ${ate}.` : '';
-    })() : '';
+    const resumo = (() => {
+        if (tipo !== 'CHAVE' || !formData.aluno_nome?.trim() || erroDoAlvo(alvo, hoje)) return '';
+        const quando = descricaoDeQuando(alvo, hoje);
+        if (!quando) return '';
+        const salas = alvo.modo === 'EVENTO' ? alvo.evento.sala : [...new Set(aulasEscolhidas(alvo).map(b => b.sala))].join(', ');
+        return `🔑 ${formData.aluno_nome.trim()} poderá retirar a chave da sala ${salas} ${quando}.`;
+    })();
 
     const handleSubmit = (e) => {
         e.preventDefault();
@@ -72,27 +39,18 @@ export default function ModalNovoAviso({ onClose, onSave, isPending, predioId })
 
         // Envia só os campos do tipo ativo — alternar entre as abas não pode
         // vazar campos de CHAVE num aviso GERAL (e vice-versa).
+        const erro = erroDoAlvo(alvo, hoje);
+        if (erro) { toast.error(erro); return; }
         if (tipo === 'CHAVE') {
-            if (lista.length === 0) { toast.error('Busque e marque pelo menos uma aula.'); return; }
-            if (!inicio) { toast.error('Informe a data.'); return; }
-            if (vigencia === 'PERIODO' && (!dataFim || dataFim < inicio)) { toast.error('Informe uma data final igual ou posterior à inicial.'); return; }
-            if (!diaConfere) { toast.error(`A data cai numa ${diaDaDataEscolhida?.toLowerCase()}, mas a aula escolhida é de ${diasDasAulas.join(' / ').toLowerCase()}.`); return; }
-            onSave({
-                tipo,
-                aluno_nome: formData.aluno_nome,
-                aulas: lista.map(b => ({ chave: b.chave, nome_aula: b.nomeAula, periodos: b.periodos.join('') })),
-                vigencia,
-                data_inicio: inicio,
-                data_fim: vigencia === 'PERIODO' ? dataFim : undefined,
-                descricao: formData.obs
-            });
+            onSave({ tipo, aluno_nome: formData.aluno_nome, descricao: formData.obs, ...payloadDoAlvo(alvo, hoje) });
             return;
         }
         onSave({
             tipo,
             titulo: formData.titulo,
             prioridade: formData.prioridade || 'NORMAL',
-            descricao: formData.descricao
+            descricao: formData.descricao,
+            ...payloadDoAlvo(alvo, hoje)
         });
     };
 
@@ -119,7 +77,7 @@ export default function ModalNovoAviso({ onClose, onSave, isPending, predioId })
                 <div style={{ padding: '20px 24px 0' }}>
                     <div style={{ display: 'flex', gap: '8px', background: '#0f172a', borderRadius: '8px', padding: '4px', border: '1px solid #1e293b' }}>
                         {[['CHAVE', 'Autorização de Chave'], ['GERAL', 'Aviso / Intercorrência']].map(([val, label]) => (
-                            <button key={val} type="button" onClick={() => setTipo(val)} style={{
+                            <button key={val} type="button" onClick={() => trocarTipo(val)} style={{
                                 flex: 1, padding: '10px', border: 'none',
                                 borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 'bold',
                                 background: tipo === val ? '#3b82f6' : 'transparent',
@@ -134,40 +92,7 @@ export default function ModalNovoAviso({ onClose, onSave, isPending, predioId })
                     <div style={{ padding: '24px' }}>
                         {tipo === 'CHAVE' && (
                             <>
-                                <div style={{ marginBottom: '16px' }}>
-                                    <label style={labelStyle}>1. Qual aula?</label>
-                                    <input autoFocus value={busca} onChange={e => setBusca(e.target.value)} placeholder="Digite o nome da aula, o código ou a sala…" style={inputStyle} />
-                                    {busca.trim() && (
-                                        <div style={{ marginTop: '8px', maxHeight: '220px', overflowY: 'auto', border: '1px solid #334155', borderRadius: '6px', background: '#0f172a' }}>
-                                            {grupos.length === 0 ? (
-                                                <p style={{ fontSize: '13px', color: '#64748b', margin: 0, padding: '10px 12px' }}>Nenhuma aula encontrada na grade deste prédio.</p>
-                                            ) : grupos.map(([nome, blocos]) => (
-                                                <div key={nome} style={{ borderBottom: '1px solid #1e293b' }}>
-                                                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', padding: '8px 12px 2px' }}>
-                                                        <b style={{ fontSize: '13px', color: '#f1f5f9' }}>{nome}</b>
-                                                        {blocos.length > 1 && <button type="button" onClick={() => alternarGrupo(blocos)} style={{ background: 'none', border: 'none', color: '#60a5fa', fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}>marcar todas ({blocos.length})</button>}
-                                                    </div>
-                                                    {blocos.map(b => (
-                                                        <label key={b.chave} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '5px 12px', fontSize: '13px', color: '#cbd5e1', cursor: 'pointer' }}>
-                                                            <input type="checkbox" checked={!!escolhidas[b.chave]} onChange={() => alternar(b)} />
-                                                            <span>Sala <b>{b.sala}</b> · {b.dia} · <b>{b.periodos.join('')}</b> <span style={{ color: '#64748b' }}>({b.inicio}–{b.fim})</span></span>
-                                                        </label>
-                                                    ))}
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                    {lista.length > 0 && (
-                                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '10px' }}>
-                                            {lista.map(b => (
-                                                <span key={b.chave} style={{ fontSize: '12px', padding: '4px 8px', borderRadius: '6px', background: 'rgba(59,130,246,0.15)', border: '1px solid rgba(59,130,246,0.4)', color: '#bfdbfe', display: 'flex', gap: '6px', alignItems: 'center' }}>
-                                                    {b.nomeAula} · {b.sala} · {b.dia} · {b.periodos.join('')}
-                                                    <button type="button" aria-label="Remover aula" onClick={() => alternar(b)} style={{ background: 'none', border: 'none', color: '#93c5fd', cursor: 'pointer', padding: 0 }}>✕</button>
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
+                                <EscolhaDoAlvo alvo={alvo} setAlvo={setAlvo} grade={grade} titulo="1. Qual aula ou evento?" />
 
                                 <div style={{ marginBottom: '16px' }}>
                                     <label style={labelStyle}>2. Quem vai retirar a chave?</label>
@@ -175,24 +100,7 @@ export default function ModalNovoAviso({ onClose, onSave, isPending, predioId })
                                     <input name="obs" placeholder="Observação (opcional) — Ex: assume no lugar da Profa. X, licença maternidade" maxLength={500} onChange={handleChange} style={{ ...inputStyle, marginTop: '8px' }} />
                                 </div>
 
-                                <div>
-                                    <label style={labelStyle}>3. Até quando vale?</label>
-                                    {[['DATA', 'Só em uma data'], ['PERIODO', 'Toda semana, de uma data até outra'], ['INDETERMINADO', 'Por tempo indeterminado (até eu encerrar)']].map(([v, rotulo]) => (
-                                        <label key={v} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#e2e8f0', padding: '3px 0', cursor: 'pointer' }}>
-                                            <input type="radio" name="vigencia" checked={vigencia === v} onChange={() => setVigencia(v)} /> {rotulo}
-                                        </label>
-                                    ))}
-                                    <div style={{ display: 'flex', gap: '12px', marginTop: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                                        <span style={{ fontSize: '12px', color: '#94a3b8' }}>{vigencia === 'DATA' ? 'Data' : 'A partir de'}</span>
-                                        <input type="date" value={inicio} min={vigencia === 'DATA' ? undefined : hoje} onChange={e => setDataInicio(e.target.value)} required style={{ ...inputStyle, width: 'auto', colorScheme: 'dark' }} />
-                                        {vigencia === 'PERIODO' && (<>
-                                            <span style={{ fontSize: '12px', color: '#94a3b8' }}>até</span>
-                                            <input type="date" value={dataFim} min={inicio || undefined} onChange={e => setDataFim(e.target.value)} required style={{ ...inputStyle, width: 'auto', colorScheme: 'dark' }} />
-                                        </>)}
-                                    </div>
-                                    {!diaConfere && <p style={{ fontSize: '12px', color: '#f87171', margin: '8px 0 0' }}>Essa data cai numa {diaDaDataEscolhida?.toLowerCase()}, mas a aula é de {diasDasAulas.join(' / ').toLowerCase()}.</p>}
-                                    {resumo && <p style={{ fontSize: '13px', color: '#86efac', margin: '12px 0 0' }}>🔑 {resumo}</p>}
-                                </div>
+                                <QuandoVale alvo={alvo} setAlvo={setAlvo} hoje={hoje} resumo={resumo} titulo={{ aula: '3. Até quando vale?', evento: '3. Em que datas?' }} />
                             </>
                         )}
 
@@ -210,10 +118,13 @@ export default function ModalNovoAviso({ onClose, onSave, isPending, predioId })
                                         <option value="BAIXA">Baixa</option>
                                     </select>
                                 </div>
-                                <div>
+                                <div style={{ marginBottom: '16px' }}>
                                     <label style={labelStyle}>Descrição Completa</label>
                                     <textarea name="descricao" placeholder="Descreva o problema ou recado com detalhes..." required rows="4" onChange={handleChange} style={{ ...inputStyle, resize: 'vertical' }} />
                                 </div>
+
+                                <EscolhaDoAlvo alvo={alvo} setAlvo={setAlvo} grade={grade} opcional titulo="Ligar a uma aula ou evento? (opcional)" />
+                                <QuandoVale alvo={alvo} setAlvo={setAlvo} hoje={hoje} titulo={{ aula: 'Em que data o aviso vale?', evento: 'Em que datas o aviso vale?' }} />
                             </>
                         )}
                     </div>

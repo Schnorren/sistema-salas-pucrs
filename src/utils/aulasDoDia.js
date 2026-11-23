@@ -11,6 +11,7 @@
 //
 // Imports com extensão .js: este arquivo também roda no `node --test`.
 import { PERIODS, PERIOD_END_TIMES, extractPeriodCode, isInternalClass, separarCodigosPeriodo } from '../../backend_core/utils/timeHelpers.js';
+import { valeNaData, datasDoAviso } from '../../backend_core/utils/avisosRegras.js';
 
 export const IDX_PERIODO = Object.fromEntries(PERIODS.map((p, i) => [p.code, i]));
 
@@ -285,30 +286,30 @@ export function buscarAulasPorNome(gradeBruta, termo, dias = DIAS_ORDEM) {
     a.sala.localeCompare(b.sala, undefined, { numeric: true }));
 }
 
-// A autorização de chave `aviso` vale para o bloco `bloco` na data `dataISO`?
-// Com `aula_chave`: mesma aula e data dentro da vigência (não recorrente = só
-// data_prevista; recorrente = toda semana, data_fim vazio = sem fim). Sem
-// `aula_chave` (avisos antigos, sala/disciplina em texto livre): mesma sala,
-// data_prevista igual e períodos que se cruzam.
+// O registro `aviso` (autorização de chave ou aviso ligado a aula/evento) vale
+// para o bloco `bloco` na data `dataISO`? Com `aula_chave`: mesma aula e data
+// dentro da vigência (datas avulsas, uma data, ou toda semana até data_fim —
+// ver valeNaData). Sem `aula_chave` (evento que ainda não estava na grade, ou
+// aviso antigo com sala/disciplina em texto livre): mesma sala, data e períodos
+// que se cruzam — assim o selo aparece sozinho quando o PDF da semana trouxer o evento.
 export function avisoVale(aviso, bloco, dataISO) {
   if (!aviso || !bloco || !ISO.test(String(dataISO || ''))) return false;
-  const inicio = String(aviso.data_prevista || '');
-  if (aviso.aula_chave) {
-    if (aviso.aula_chave !== bloco.chave || !ISO.test(inicio)) return false;
-    if (!aviso.recorrente) return dataISO === inicio;
-    return dataISO >= inicio && (!aviso.data_fim || dataISO <= aviso.data_fim);
-  }
-  if (inicio !== dataISO || !salaCoincide(aviso.sala_id, bloco.sala)) return false;
+  if (aviso.aula_chave) return aviso.aula_chave === bloco.chave && valeNaData(aviso, dataISO);
+  if (!valeNaData(aviso, dataISO) || !salaCoincide(aviso.sala_id, bloco.sala)) return false;
   const codigos = separarCodigosPeriodo(aviso.periodo);
   return !!codigos && codigos.some((c) => bloco.periodos.includes(c));
 }
 
-// Autorizações ATIVAS (lista `chaves` do mural) que valem para o bloco na data.
+// Registros ATIVOS (lista `chaves` ou `gerais` do mural) que valem para o bloco na data.
+// Aviso geral sem aula/evento não tem data e nunca casa.
 export const chavesDaAula = (avisos, bloco, dataISO) =>
   (avisos || []).filter((a) => avisoVale(a, bloco, dataISO));
 
-// "Toda terça · até 12/12" / "Toda terça · por tempo indeterminado" / "18/11"
+// "Toda terça · até 12/12" / "Toda terça · por tempo indeterminado" / "18/11" /
+// "03/12 · 10/12 · 17/12" (datas avulsas)
 export function vigenciaDoAviso(aviso) {
+  const datas = datasDoAviso(aviso);
+  if (datas) return datas.map(dataCurta).join(' · ');
   const c = desmontarChave(aviso?.aula_chave);
   if (!aviso?.aula_chave || !aviso.recorrente || !c) return aviso?.data_prevista ? dataBR(aviso.data_prevista) : '';
   const dia = `Toda ${c.dia.toLowerCase()}`;

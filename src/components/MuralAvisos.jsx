@@ -7,7 +7,10 @@ import ModalComentarAviso from './ModalComentarAviso';
 import { useUI } from '../contexts/UIContext';
 import { usePredio } from '../contexts/PredioContext';
 import { useCelular } from '../hooks/useCelular';
-import { vigenciaDoAviso } from '../utils/aulasDoDia';
+import { vigenciaDoAviso, blocoDaChave, dataCurta, diaDaData } from '../utils/aulasDoDia';
+import { proximaDataDoAviso, datasDoAviso } from '../../backend_core/utils/avisosRegras';
+import { hojeSP } from '../../backend_core/utils/emprestimoRegras';
+import { useGrade } from '../hooks/useGrade';
 
 const pillStyle = {
     fontSize: '11px', padding: '4px 8px', borderRadius: '6px',
@@ -21,6 +24,41 @@ const prioStyle = {
     NORMAL: { color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.3)', background: 'rgba(245, 158, 11, 0.1)' },
     BAIXA: { color: '#9ca3af', border: '1px solid rgba(156, 163, 175, 0.3)', background: 'rgba(255,255,255,0.05)' },
 };
+
+const pillAzul = { background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', border: '1px solid rgba(59, 130, 246, 0.3)' };
+const pillHoje = { background: 'rgba(34, 197, 94, 0.18)', color: '#4ade80', border: '1px solid rgba(34, 197, 94, 0.45)' };
+const pillEvento = { background: 'rgba(139, 92, 246, 0.18)', color: '#a78bfa', border: '1px solid rgba(139, 92, 246, 0.45)' };
+
+// A que aula/evento e em que datas o registro se refere: sala, nome, vigência,
+// períodos, "Hoje" / próxima data e o alerta de que a aula saiu da grade.
+// Serve à autorização de chave e ao aviso ligado a aula/evento.
+//   gradeBruta = linhas da grade atual (null enquanto carrega: sem alerta)
+function EtiquetasDoAlvo({ aviso, hoje, gradeBruta }) {
+    const proxima = proximaDataDoAviso(aviso, hoje);
+    const vezes = (datasDoAviso(aviso)?.length || 0) > 1 || aviso.recorrente;
+    const evento = !aviso.aula_chave && !!datasDoAviso(aviso);
+    // Aula da grade que mudou de sala/horário (ou saiu) num PDF novo: o selo some da
+    // Linha do tempo sem ninguém ver — avisa aqui.
+    const sumiuDaGrade = !!aviso.aula_chave && Array.isArray(gradeBruta) && !blocoDaChave(gradeBruta, aviso.aula_chave);
+    return (
+        <>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
+                {proxima === hoje && <span style={{ ...pillStyle, ...pillHoje }}>Hoje</span>}
+                {evento && <span style={{ ...pillStyle, ...pillEvento }} title="Ainda não está na grade: o selo aparece quando o PDF da semana trouxer">Evento</span>}
+                <span style={pillStyle}>{aviso.sala_id}</span>
+                <span style={pillStyle}>{aviso.disciplina}</span>
+                <span style={pillStyle}>{vigenciaDoAviso(aviso) || '--/--/----'}</span>
+                {proxima && proxima !== hoje && vezes && <span style={pillStyle} title="Próxima data em que vale">Próxima: {diaDaData(proxima)?.slice(0, 3).toLowerCase()} {dataCurta(proxima)}</span>}
+                {aviso.periodo && <span style={{ ...pillStyle, ...pillAzul }}>Per. {aviso.periodo}</span>}
+            </div>
+            {sumiuDaGrade && (
+                <div role="alert" style={{ margin: '-6px 0 14px', padding: '8px 10px', borderRadius: '6px', fontSize: '12px', lineHeight: 1.5, color: '#fbbf24', background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.4)' }}>
+                    ⚠️ Esta aula não está na grade atual (pode ter mudado de sala ou horário). Confira — enquanto isso o selo não aparece na Linha do tempo.
+                </div>
+            )}
+        </>
+    );
+}
 
 // No celular (useCelular): as duas colunas viram duas abas (Chaves / Avisos),
 // "Encerrar autorização" ocupa a largura do cartão e "+ Novo registro" flutua
@@ -41,6 +79,8 @@ export default function MuralAvisos({ session, acesso }) {
     const [avisoSelecionadoParaConcluir, setAvisoSelecionadoParaConcluir] = useState(null);
     const [avisoSelecionadoParaComentar, setAvisoSelecionadoParaComentar] = useState(null);
     const [isModalHistoricoOpen, setIsModalHistoricoOpen] = useState(false);
+    const { dados: grade } = useGrade(predioAtivo || acesso?.predioId || '');
+    const hoje = hojeSP();
 
     const autorizacoesChaves = avisos?.chaves || [];
     const avisosGerais = avisos?.gerais || [];
@@ -139,10 +179,6 @@ export default function MuralAvisos({ session, acesso }) {
                             Nenhuma autorização pendente.
                         </div>
                     ) : autorizacoesChaves.map(aviso => {
-                        const dataFormatada = (typeof aviso.data_prevista === 'string' && aviso.data_prevista.includes('-'))
-                            ? aviso.data_prevista.split('-').reverse().join('/')
-                            : '--/--/----';
-
                         return (
                             <div key={aviso.id} style={{ background: '#1e293b', border: '1px solid #334155', borderLeft: '4px solid #3b82f6', borderRadius: '8px', padding: '16px', marginBottom: '16px', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}>
 
@@ -151,12 +187,7 @@ export default function MuralAvisos({ session, acesso }) {
                                     <button onClick={() => handleExcluir(aviso.id)} disabled={isExcluindo} style={{ background: 'transparent', border: 'none', cursor: isExcluindo ? 'not-allowed' : 'pointer', opacity: isExcluindo ? 0.3 : 0.5, fontSize: '14px', padding: '4px' }} onMouseOver={e => { if (!isExcluindo) e.currentTarget.style.opacity = 1 }} onMouseOut={e => { e.currentTarget.style.opacity = isExcluindo ? 0.3 : 0.5 }} title="Excluir Permanentemente">🗑️</button>
                                 </div>
 
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '16px' }}>
-                                    <span style={pillStyle}>{aviso.sala_id}</span>
-                                    <span style={pillStyle}>{aviso.disciplina}</span>
-                                    <span style={pillStyle}>{aviso.recorrente ? vigenciaDoAviso(aviso) : dataFormatada}</span>
-                                    <span style={{ ...pillStyle, background: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa', border: '1px solid rgba(59, 130, 246, 0.3)' }}>Per. {aviso.periodo}</span>
-                                </div>
+                                <EtiquetasDoAlvo aviso={aviso} hoje={hoje} gradeBruta={grade?.grade} />
 
                                 {aviso.descricao && <p style={{ fontSize: '13px', color: '#94a3b8', margin: '-6px 0 14px', whiteSpace: 'pre-wrap' }}>{aviso.descricao}</p>}
 
@@ -201,6 +232,8 @@ export default function MuralAvisos({ session, acesso }) {
                                     </div>
                                     <button onClick={() => handleExcluir(aviso.id)} disabled={isExcluindo} style={{ background: 'transparent', border: 'none', cursor: isExcluindo ? 'not-allowed' : 'pointer', opacity: isExcluindo ? 0.3 : 0.5, fontSize: '14px', padding: '4px' }} onMouseOver={e => { if (!isExcluindo) e.currentTarget.style.opacity = 1 }} onMouseOut={e => { e.currentTarget.style.opacity = isExcluindo ? 0.3 : 0.5 }} title="Excluir Permanentemente">🗑️</button>
                                 </div>
+
+                                {aviso.data_prevista && <EtiquetasDoAlvo aviso={aviso} hoje={hoje} gradeBruta={grade?.grade} />}
 
                                 <p style={{ fontSize: '14px', color: '#cbd5e1', lineHeight: '1.6', whiteSpace: 'pre-wrap', margin: '0 0 16px 0' }}>{aviso.descricao}</p>
 
