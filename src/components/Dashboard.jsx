@@ -434,7 +434,7 @@ export default function Dashboard({ session }) {
                         <div className="sd-meta">
                           {salaConsultada.troca && (
                             <>
-                              <span style={{ color: '#ef4444', fontWeight: 'bold' }}>🔁 TRANSFERIDA → PRÉDIO {salaConsultada.troca.predio_destino} · SALA {salaConsultada.troca.sala_destino}</span>
+                              <span style={{ color: '#ef4444', fontWeight: 'bold' }}>{salaConsultada.troca.cancelada ? '🚫 NÃO HAVERÁ AULA' : `🔁 TRANSFERIDA → PRÉDIO ${salaConsultada.troca.predio_destino} · SALA ${salaConsultada.troca.sala_destino}`}</span>
                               <span style={{ color: 'var(--muted)', margin: '0 6px' }}>•</span>
                             </>
                           )}

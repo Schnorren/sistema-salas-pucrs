@@ -13,9 +13,10 @@ const MAX_AVISO_TROCA = 90;
 // já ocupada), então não há sugestão de salas livres.
 //
 // onSalvar(form, { imprimir }) — quem chama grava e, se pedido, imprime.
+// semAula = "Não haverá aula": mesmos períodos e aviso, sem destino.
 // No celular ocupa a tela inteira, "Salvar" fica preso embaixo e não há
 // "Salvar e imprimir": o aviso é impresso pelo computador (decisão de 05/11).
-export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, onSalvar }) {
+export default function ModalTrocaSala({ aula, registro, semAula = false, salvando, onCancelar, onSalvar }) {
   const celular = useCelular();
   const [form, setForm] = useState(() => ({
     predio: registro?.predio_destino ?? '',
@@ -49,18 +50,20 @@ export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, o
     // só "sala"), o campo fica em branco e o `required` cobra no próximo envio.
     const predio = limparPredio(form.predio);
     const sala = limparSala(form.sala);
-    if (!predio || !sala) {
+    if (!semAula && (!predio || !sala)) {
       setForm(f => ({ ...f, predio, sala }));
       return;
     }
-    onSalvar({ ...form, predio, sala, periodosSelecionados: selecionados }, { imprimir });
+    onSalvar({ ...form, predio, sala, semAula, periodosSelecionados: selecionados }, { imprimir });
   };
 
   return (
     <div className="modal-tela-cheia" style={OVERLAY} role="dialog" aria-modal="true" aria-labelledby="titulo-troca-sala">
       <form onSubmit={enviar} className="modal-cartao" style={CARTAO}>
         <h2 id="titulo-troca-sala" style={{ margin: '0 0 4px 0', color: 'var(--text)' }}>
-          🔁 {registro ? 'Editar troca de sala' : 'Trocar de sala'}
+          {semAula
+            ? `🚫 ${registro ? 'Editar "não haverá aula"' : 'Não haverá aula'}`
+            : `🔁 ${registro ? 'Editar troca de sala' : 'Trocar de sala'}`}
         </h2>
         <div style={{ fontSize: '13px', color: 'var(--muted)' }}>
           {aula.nomeAula || aula.nome} · sala {aula.sala}
@@ -73,7 +76,7 @@ export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, o
           {aula.periodos.length > 1 ? (
             <>
               <span style={ROTULO}>
-                PERÍODOS QUE MUDAM <span style={{ fontWeight: 'normal', opacity: 0.7 }}>(desmarque os que continuam na sala {aula.sala})</span>
+                {semAula ? 'PERÍODOS SEM AULA' : 'PERÍODOS QUE MUDAM'} <span style={{ fontWeight: 'normal', opacity: 0.7 }}>({semAula ? 'desmarque os que terão aula' : `desmarque os que continuam na sala ${aula.sala}`})</span>
               </span>
               <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
                 {aula.periodos.map(p => {
@@ -84,7 +87,7 @@ export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, o
                       key={p}
                       onClick={() => alternarPeriodo(p)}
                       aria-pressed={marcado}
-                      title={marcado ? `Período ${p} muda de sala` : `Período ${p} continua na sala ${aula.sala}`}
+                      title={semAula ? `Período ${p} ${marcado ? 'não terá aula' : 'terá aula'}` : marcado ? `Período ${p} muda de sala` : `Período ${p} continua na sala ${aula.sala}`}
                       style={{
                         minWidth: '36px', padding: '8px 10px', borderRadius: '6px', fontWeight: 'bold',
                         fontFamily: 'var(--mono)', fontSize: '13px', cursor: 'pointer',
@@ -109,21 +112,25 @@ export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, o
           )}
         </div>
 
-        <span style={ROTULO}>PARA ONDE? <span style={{ fontWeight: 'normal', opacity: 0.7 }}>(só o número, ex.: 32 e 301)</span></span>
-        <div style={{ display: 'flex', gap: '15px', marginBottom: '15px' }}>
-          <label style={{ flex: 1 }}>
-            <span style={{ ...ROTULO, fontWeight: 'normal' }}>Prédio</span>
-            <input autoFocus={!celular} type="text" inputMode={celular ? 'numeric' : undefined} placeholder="Ex: 32" value={form.predio} onChange={alterar('predio')} onBlur={ajustar('predio', limparPredio)} style={CAMPO} required />
-          </label>
-          <label style={{ flex: 1 }}>
-            <span style={{ ...ROTULO, fontWeight: 'normal' }}>Sala</span>
-            <input type="text" inputMode={celular ? 'numeric' : undefined} placeholder="Ex: 301" value={form.sala} onChange={alterar('sala')} onBlur={ajustar('sala', limparSala)} style={CAMPO} required />
-          </label>
-        </div>
+        {!semAula && (
+          <>
+          <span style={ROTULO}>PARA ONDE? <span style={{ fontWeight: 'normal', opacity: 0.7 }}>(só o número, ex.: 32 e 301)</span></span>
+          <div style={{ display: 'flex', gap: '15px', marginBottom: '15px' }}>
+            <label style={{ flex: 1 }}>
+              <span style={{ ...ROTULO, fontWeight: 'normal' }}>Prédio</span>
+              <input autoFocus={!celular} type="text" inputMode={celular ? 'numeric' : undefined} placeholder="Ex: 32" value={form.predio} onChange={alterar('predio')} onBlur={ajustar('predio', limparPredio)} style={CAMPO} required />
+            </label>
+            <label style={{ flex: 1 }}>
+              <span style={{ ...ROTULO, fontWeight: 'normal' }}>Sala</span>
+              <input type="text" inputMode={celular ? 'numeric' : undefined} placeholder="Ex: 301" value={form.sala} onChange={alterar('sala')} onBlur={ajustar('sala', limparSala)} style={CAMPO} required />
+            </label>
+          </div>
+          </>
+        )}
 
         <label style={{ display: 'block', marginBottom: '15px' }}>
           <span style={ROTULO}>AVISO NO CARTAZ <span style={{ fontWeight: 'normal', opacity: 0.7 }}>(opcional, sai em destaque)</span></span>
-          <input type="text" placeholder="Ex: Ponto de encontro na Panvel" maxLength={MAX_AVISO_TROCA} value={form.aviso} onChange={alterar('aviso')} style={CAMPO} />
+          <input type="text" placeholder={semAula ? 'Ex: A aula será recuperada em outra data' : 'Ex: Ponto de encontro na Panvel'} maxLength={MAX_AVISO_TROCA} value={form.aviso} onChange={alterar('aviso')} style={CAMPO} />
         </label>
 
         <label style={{ display: 'block', marginBottom: '18px' }}>
@@ -159,7 +166,7 @@ export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, o
         <div className="modal-acoes" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           <button type="button" onClick={onCancelar} style={BOTAO}>Cancelar</button>
           <button type="submit" data-acao="salvar" disabled={salvando} style={celular ? BOTAO_PRIMARIO : BOTAO}>
-            {salvando ? 'Salvando...' : celular ? 'Salvar troca' : 'Salvar'}
+            {salvando ? 'Salvando...' : celular && !semAula ? 'Salvar troca' : 'Salvar'}
           </button>
           <button type="submit" data-acao="imprimir" className="so-computador" disabled={salvando} style={BOTAO_PRIMARIO}>
             🖨️ Salvar e imprimir aviso

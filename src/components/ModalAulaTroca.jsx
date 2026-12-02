@@ -1,5 +1,6 @@
 import { useCelular } from '../hooks/useCelular';
 import { horarioDosPeriodos, dataPorExtenso, vigenciaDoAviso } from '../utils/aulasDoDia';
+import { resumoDaTroca } from '../utils/destinoTroca';
 import { OVERLAY, CARTAO, BOTAO, BOTAO_PRIMARIO, BOTAO_PERIGO } from '../utils/estilosModalTroca';
 
 // Detalhes de uma aula da Linha do tempo (clique na grade) — como numa
@@ -64,11 +65,11 @@ export default function ModalAulaTroca({ aula, registros = [], temLivres, chaves
           return (
             <div key={chave} style={{ marginTop: '16px', padding: '12px 14px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.4)', color: 'var(--text)', fontSize: '13px', lineHeight: 1.7 }}>
               <div style={{ color: 'var(--red)', fontWeight: 'bold' }}>
-                🔁 Trocada para o prédio {registro.predio_destino} · sala {registro.sala_destino}
+                {registro.cancelada ? '🚫' : '🔁'} {resumoDaTroca(registro)}
               </div>
               <div>
                 Períodos <b style={{ fontFamily: 'var(--mono)' }}>{afetados.join(' ')}</b> · {horarioDosPeriodos(afetados)}
-                {parcial && registros.length === 1 ? ` (os demais continuam na sala ${aula.sala})` : ''}
+                {parcial && registros.length === 1 ? ` (os demais ${registro.cancelada ? 'têm aula normal' : 'continuam'} na sala ${aula.sala})` : ''}
               </div>
               {registro.aviso && <div>📣 Aviso no cartaz: <b>{registro.aviso}</b></div>}
               {registro.motivo && <div style={{ color: 'var(--muted)' }}>Motivo: {registro.motivo}</div>}
@@ -89,7 +90,7 @@ export default function ModalAulaTroca({ aula, registros = [], temLivres, chaves
 
         {!canEditGrade && !temTroca && (
           <div style={{ marginTop: '14px', fontSize: '12px', color: 'var(--muted)' }}>
-            Registrar troca de sala exige a permissão de edição da grade.
+            Registrar troca de sala ou cancelamento exige a permissão de edição da grade.
           </div>
         )}
 
@@ -101,6 +102,11 @@ export default function ModalAulaTroca({ aula, registros = [], temLivres, chaves
 
         <div className="modal-acoes" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '22px', flexWrap: 'wrap' }}>
           <button type="button" onClick={onFechar} style={BOTAO}>Fechar</button>
+          {canEditGrade && temLivres && (
+            <button type="button" onClick={() => onTrocar(null, true)} style={BOTAO_PERIGO}>
+              🚫 {temTroca ? 'Sem aula nos outros períodos' : 'Não haverá aula'}
+            </button>
+          )}
           {canEditGrade && temLivres && (
             <button type="button" autoFocus onClick={() => onTrocar(null)} style={BOTAO_PRIMARIO}>
               {temTroca ? '🔁 Trocar os outros períodos' : '🔁 Trocar de sala'}

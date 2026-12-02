@@ -55,12 +55,12 @@ function FaixaComNomes({ slots, trocas, chaves, avisos, onAbrirAula }) {
                         className={`cel-mg-aula ${b.tipo}${b.continua ? ' cont' : ''}${b.idxAgora >= 0 ? ' agora' : ''}${turno(b.ini)}`}
                         style={coluna}
                         onClick={(e) => { e.stopPropagation(); onAbrirAula(b.chave); }}
-                        aria-label={`${b.nome}, períodos ${b.periodos.join(' ')}${b.troca ? `, trocada para o prédio ${b.troca.predio_destino}, sala ${b.troca.sala_destino}` : ''}${b.chaves.length ? `, chave autorizada para ${b.chaves.map(c => c.aluno_nome).join(', ')}` : ''}${b.avisos.length ? `, aviso: ${b.avisos.map(a => a.titulo).join(', ')}` : ''}`}
+                        aria-label={`${b.nome}, períodos ${b.periodos.join(' ')}${b.troca ? (b.troca.cancelada ? ', não haverá aula' : `, trocada para o prédio ${b.troca.predio_destino}, sala ${b.troca.sala_destino}`) : ''}${b.chaves.length ? `, chave autorizada para ${b.chaves.map(c => c.aluno_nome).join(', ')}` : ''}${b.avisos.length ? `, aviso: ${b.avisos.map(a => a.titulo).join(', ')}` : ''}`}
                     >
                         <span className="pers" style={{ gridTemplateColumns: `repeat(${b.periodos.length}, var(--col))` }}>
                             {b.periodos.map((p, i) => <span key={p} className={i === b.idxAgora ? 'agora' : undefined}>{p}</span>)}
                         </span>
-                        {b.troca && <span className="troca-faixa">🔁 P.{b.troca.predio_destino} · {b.troca.sala_destino}</span>}
+                        {b.troca && <span className="troca-faixa">{b.troca.cancelada ? '🚫 Sem aula' : `🔁 P.${b.troca.predio_destino} · ${b.troca.sala_destino}`}</span>}
                         {b.chaves.length > 0 && !b.continua && <span className="chave-faixa">🔑 {b.chaves[0].aluno_nome}{b.chaves.length > 1 ? ` +${b.chaves.length - 1}` : ''}</span>}
                         {b.avisos.length > 0 && !b.continua && <span className="aviso-faixa">⚠️ {b.avisos[0].titulo}{b.avisos.length > 1 ? ` +${b.avisos.length - 1}` : ''}</span>}
                         <span className="nome">{b.nome}</span>

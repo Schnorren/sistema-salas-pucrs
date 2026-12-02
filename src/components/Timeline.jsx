@@ -18,7 +18,7 @@ import { imprimirCartazTroca } from '../utils/cartazTroca';
 import ModalAulaTroca from './ModalAulaTroca';
 import ModalTrocaSala from './ModalTrocaSala';
 import ModalListaTrocas from './ModalListaTrocas';
-import { limparPredio, limparSala } from '../utils/destinoTroca';
+import { limparPredio, limparSala, seloDaTroca } from '../utils/destinoTroca';
 import logoPucrs from '../assets/logos/pucrs.jpeg';
 import logoLiving360 from '../assets/logos/living360.jpeg';
 
@@ -47,8 +47,10 @@ const camposDaTroca = (aula, form) => {
   const marcados = aula.periodos.filter(p => form.periodosSelecionados?.includes(p));
   const periodos = marcados.length ? marcados : aula.periodos; // nada marcado → bloco inteiro (não deveria ocorrer)
   return {
-    predio_destino: limparPredio(form.predio),
-    sala_destino: limparSala(form.sala),
+    // "Não haverá aula" não tem destino
+    cancelada: !!form.semAula,
+    predio_destino: form.semAula ? '' : limparPredio(form.predio),
+    sala_destino: form.semAula ? '' : limparSala(form.sala),
     motivo: limpar(form.motivo),
     aviso: limpar(form.aviso) || null,
     nome_aula_editado: limpar(form.nomeAulaEditado) || aula.nomeAula || aula.nome || '',
@@ -190,7 +192,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
     },
     onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['trocas_sala', predioAtual] });
-        toast.info('Troca de sala desfeita.');
+        toast.info('Desfeito.');
     },
     onError: (err) => {
         toast.error(descreverErroTroca(err, 'Não foi possível desfazer a troca de sala.'));
@@ -418,6 +420,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
       predioDestino: registro.predio_destino,
       salaDestino: registro.sala_destino,
       aviso: registro.aviso,
+      semAula: registro.cancelada,
       salaOrigem: aula.sala,
       periodos: afetados.join(''),
       horario: horarioDosPeriodos(afetados),
@@ -448,7 +451,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
       } catch {
         return; // onError da mutation já mostrou o motivo; o formulário continua aberto
       }
-      toast.success(`Troca de sala registrada para ${dataPorExtenso(aula.dia, aula.data)}.`);
+      toast.success(`${campos.cancelada ? '"Não haverá aula" registrado' : 'Troca de sala registrada'} para ${dataPorExtenso(aula.dia, aula.data)}.`);
     }
     if (imprimirDepois) imprimir(aula, { ...registro, ...campos });
     setFormAberto(false);
@@ -457,7 +460,8 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
 
   // Desfazer apaga o aviso para todos — confirma antes.
   const desfazer = async (chave, semana) => {
-    const confirma = await showConfirm('Desfazer esta troca de sala? O aviso deixa de aparecer na grade para todos.', 'Desfazer troca de sala');
+    const oQue = trocasAtivas[chave]?.cancelada ? 'o "não haverá aula"' : 'esta troca de sala';
+    const confirma = await showConfirm(`Desfazer ${oQue}? O aviso deixa de aparecer na grade para todos.`, 'Desfazer');
     if (confirma) removerTrocaMutation.mutate({ chave, semana });
   };
 
@@ -507,7 +511,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
           canEditGrade={canEditGrade}
           desfazendo={removerTrocaMutation.isPending}
           onFechar={() => setAulaAberta(null)}
-          onTrocar={(chave = null) => setFormAberto({ chave })}
+          onTrocar={(chave = null, semAula = false) => setFormAberto({ chave, semAula })}
           onDesfazer={(item) => desfazer(item.chave, item.registro.semana)}
           onImprimir={(item) => imprimir(aulaAberta, item.registro)}
         />
@@ -518,6 +522,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
           key={`${aulaAberta.chave}|${formAberto.chave}`}
           aula={{ ...aulaAberta, periodos: periodosLivres }}
           registro={registroAberto}
+          semAula={registroAberto ? !!registroAberto.cancelada : !!formAberto.semAula}
           salvando={salvarTrocaMutation.isPending}
           onCancelar={() => setFormAberto(false)}
           onSalvar={salvar}
@@ -735,7 +740,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
                       >
                         {temTroca && (
                             <div style={{ position: 'absolute', top: 0, left: 0, right: 0, background: 'var(--red)', color: '#fff', fontSize: '8px', fontWeight: 'bold', textAlign: 'center', padding: '2px 0', zIndex: 2 }}>
-                                🔁 P.{temTroca.predio_destino} - SL.{temTroca.sala_destino}
+                                {seloDaTroca(temTroca, ' - ')}
                             </div>
                         )}
 

@@ -16,13 +16,13 @@ export default function ModalListaTrocas({ itens, ate, canEditGrade, desfazendoC
   return (
     <div className="modal-folha" style={OVERLAY} role="dialog" aria-modal="true" aria-labelledby="titulo-lista-trocas" onClick={celular ? onFechar : undefined}>
       <div className="modal-cartao" style={{ ...CARTAO, width: '760px', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
-        <h2 id="titulo-lista-trocas" style={{ margin: '0 0 4px 0', color: 'var(--text)' }}>🔁 Trocas de sala</h2>
+        <h2 id="titulo-lista-trocas" style={{ margin: '0 0 4px 0', color: 'var(--text)' }}>🔁 Trocas e cancelamentos</h2>
         <div style={{ fontSize: '13px', color: 'var(--muted)', marginBottom: '16px' }}>
-          De hoje até {ate}. Cada troca vale só para a data dela.
+          De hoje até {ate}. Cada registro vale só para a data dele.
         </div>
 
         {itens.length === 0 ? (
-          <div className="empty-st" style={{ padding: '30px 10px' }}>Nenhuma troca de sala registrada para esses dias.</div>
+          <div className="empty-st" style={{ padding: '30px 10px' }}>Nenhuma troca de sala ou aula cancelada para esses dias.</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {itens.map(item => {
@@ -37,7 +37,9 @@ export default function ModalListaTrocas({ itens, ate, canEditGrade, desfazendoC
                       <span style={{ fontWeight: 'normal', color: 'var(--muted)', marginLeft: '8px', fontSize: '12px' }}>{horarioDosPeriodos(item.afetados)}</span>
                     </div>
                     <div style={{ fontSize: '13px', color: 'var(--text)' }}>
-                      Sala <b>{item.sala}</b> → Prédio <b>{registro.predio_destino}</b> · Sala <b>{registro.sala_destino}</b>
+                      Sala <b>{item.sala}</b> → {registro.cancelada
+                        ? <b style={{ color: 'var(--red)' }}>🚫 Não haverá aula</b>
+                        : <>Prédio <b>{registro.predio_destino}</b> · Sala <b>{registro.sala_destino}</b></>}
                     </div>
                   </div>
                   <div style={{ marginTop: '4px', fontSize: '13px', color: 'var(--text)' }}>

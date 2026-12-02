@@ -49,3 +49,13 @@ test('destino com texto longo usa letra menor', () => {
   assert.match(html, /style="font-size: 130px">32</);
   assert.match(html, /style="font-size: 34px">Auditório Térreo</);
 });
+
+test('não haverá aula: sem destino, com data em destaque e linha em inglês própria', () => {
+  const html = gerarHtmlCartaz({ ...base, semAula: true, predioDestino: '', salaDestino: '', aviso: 'Aula recuperada depois' });
+  assert.match(html, /Atenção — Aviso de Aula/);
+  assert.match(html, /<div class="sem-aula-texto">Não haverá<br>aula<\/div>/);
+  assert.match(html, /<div class="sem-aula-data">Segunda-feira, 09\/11\/2026<\/div>/);
+  assert.match(html, /There will be NO CLASS in Room 205 · Monday, November 9, 2026 only/);
+  assert.match(html, /<div class="aviso-texto">Aula recuperada depois<\/div>/);
+  assert.doesNotMatch(html, /Foi transferida|Sala de Origem|<div class="destino-grade">/);
+});

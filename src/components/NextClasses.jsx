@@ -7,6 +7,7 @@ import { PERIODS, PERIOD_OPTIONS, groupConsecutiveClasses } from '../../backend_
 import { useMomentoAtual, useDiaQueAcompanhaHoje } from '../hooks/useMomentoAtual';
 import { useCelular } from '../hooks/useCelular';
 import Icone from './celular/Icone';
+import { seloDaTroca } from '../utils/destinoTroca';
 
 const DAYS_PT = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const ALL_DAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
@@ -122,7 +123,7 @@ export default function NextClasses({ acesso }) {
       <div className="ncc">{aula.nome}</div>
       {troca && (
         <div className="nx-troca" style={{ color: 'var(--red)', fontWeight: 'bold', fontSize: '11px', margin: '4px 0' }}>
-          🔁 Transferida para Prédio {troca.predio_destino} · Sala {troca.sala_destino} ({troca.afetados})
+          {troca.cancelada ? '🚫 Não haverá aula' : `🔁 Transferida para Prédio ${troca.predio_destino} · Sala ${troca.sala_destino}`} ({troca.afetados})
         </div>
       )}
       <div className="nct2">
@@ -147,7 +148,7 @@ export default function NextClasses({ acesso }) {
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
         <div style={{ fontWeight: 'bold', color: '#60a5fa', width: '45px' }}>{aula.horarioInicio}</div>
         <div style={{ fontWeight: 'bold', background: 'rgba(255,255,255,0.1)', padding: '4px 8px', borderRadius: '4px', fontSize: '13px' }}>{aula.sala}</div>
-        <div style={{ color: 'var(--text, #f8fafc)', fontSize: '14px', fontWeight: '500' }}>{aula.nome} <span style={{ color: 'var(--text-secondary, #94a3b8)', fontSize: '12px', fontWeight: 'normal' }}>({aula.periodosFormatados})</span>{trocaDaAula(aula) && <span style={{ color: 'var(--red)', fontSize: '12px', fontWeight: 'bold', marginLeft: '8px' }}>🔁 P.{trocaDaAula(aula).predio_destino} - SL.{trocaDaAula(aula).sala_destino}</span>}</div>
+        <div style={{ color: 'var(--text, #f8fafc)', fontSize: '14px', fontWeight: '500' }}>{aula.nome} <span style={{ color: 'var(--text-secondary, #94a3b8)', fontSize: '12px', fontWeight: 'normal' }}>({aula.periodosFormatados})</span>{trocaDaAula(aula) && <span style={{ color: 'var(--red)', fontSize: '12px', fontWeight: 'bold', marginLeft: '8px' }}>{seloDaTroca(trocaDaAula(aula), ' - ')}</span>}</div>
       </div>
       <div style={{ fontSize: '11px', textTransform: 'uppercase', color: aula.tipo === 'Interno' ? '#f59e0b' : '#9ca3af', border: `1px solid ${aula.tipo === 'Interno' ? '#f59e0b' : '#475569'}`, padding: '2px 6px', borderRadius: '4px' }}>
         {aula.tipo}

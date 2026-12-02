@@ -51,7 +51,7 @@ export default function AgendaSala({ linha, rotuloDia, trocas, onVoltar, onAbrir
                             <div className="cel-ag-nome">{item.nome}</div>
                             <div className="cel-ag-meta">{item.codCred ? `${item.codCred} · ` : ''}{item.tipo}</div>
                             {registro && (
-                                <div className="cel-ag-troca">🔁 {afetados.join(' ')} → prédio {registro.predio_destino} · sala {registro.sala_destino}</div>
+                                <div className="cel-ag-troca">{registro.cancelada ? '🚫' : '🔁'} {afetados.join(' ')} → {registro.cancelada ? 'não haverá aula' : `prédio ${registro.predio_destino} · sala ${registro.sala_destino}`}</div>
                             )}
                         </button>
                     </div>

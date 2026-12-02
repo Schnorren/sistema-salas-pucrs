@@ -40,6 +40,7 @@ const ehLiving360 = (nomePredio) => /living\s*360/i.test(nomePredio) || /(^|\D)1
  * @param {string} p.predioDestino
  * @param {string} p.salaDestino
  * @param {string} p.salaOrigem
+ * @param {boolean} [p.semAula]     "não haverá aula": sem destino, a frase ocupa o lugar dele
  * @param {string} [p.aviso]        recado opcional em destaque ("Ponto de encontro na Panvel")
  * @param {string} p.periodos       "LM" (só os períodos que mudam)
  * @param {string} p.horario        "19:15 às 20:45"
@@ -58,6 +59,8 @@ export function gerarHtmlCartaz(p) {
   const predioDestino = escaparHtml(predioTexto);
   const salaDestino   = escaparHtml(salaTexto);
   const aviso         = escaparHtml(String(p.aviso ?? '').trim());
+  const semAula       = !!p.semAula;
+  const tituloJanela  = semAula ? 'Aviso de Aula' : 'Aviso de Troca de Sala';
   const periodos      = escaparHtml(p.periodos);
   const horario       = escaparHtml(p.horario);
   const salaOrigem    = escaparHtml(p.salaOrigem);
@@ -78,7 +81,9 @@ export function gerarHtmlCartaz(p) {
   const partesEN = [`Class: ${nomeAula}`];
   if (codCred)   partesEN.push(`Code/Credits: ${codCred}`);
   if (professor) partesEN.push(`Instructor: ${professor}`);
-  partesEN.push(`has been moved from Room ${salaOrigem} to Building ${predioDestino}, Room ${salaDestino}`);
+  partesEN.push(semAula
+    ? `There will be NO CLASS in Room ${salaOrigem}`
+    : `has been moved from Room ${salaOrigem} to Building ${predioDestino}, Room ${salaDestino}`);
   partesEN.push(`${dataAulaEN} only · Periods: ${periodos} (${horario.replace(' às ', ' to ')})`);
   const linhaEN = partesEN.join(' · ');
 
@@ -100,12 +105,32 @@ export function gerarHtmlCartaz(p) {
                 <div class="aviso-texto">${aviso}</div>
               </div>` : '';
 
+  const blocoDestino = semAula ? `
+              <div class="destino-section sem-aula">
+                <div class="sem-aula-texto">Não haverá<br>aula</div>
+                <div class="sem-aula-data">${dataAula}</div>
+              </div>` : `
+              <!-- Destino — Prédio primeiro, depois Sala -->
+              <div class="destino-section">
+                <div class="destino-label">Foi transferida para</div>
+                <div class="destino-grade">
+                  <div class="destino-bloco">
+                    <div class="destino-titulo">Prédio</div>
+                    <div class="destino-numero" style="font-size: ${tamanhoDoDestino(predioTexto)}px">${predioDestino}</div>
+                  </div>
+                  <div class="destino-bloco">
+                    <div class="destino-titulo">Sala</div>
+                    <div class="destino-numero" style="font-size: ${tamanhoDoDestino(salaTexto)}px">${salaDestino}</div>
+                  </div>
+                </div>
+              </div>`;
+
   return `
       <!DOCTYPE html>
       <html lang="pt-BR">
         <head>
           <meta charset="UTF-8">
-          <title>Aviso de Troca de Sala</title>
+          <title>${tituloJanela}</title>
           <style>
             @page { size: A4 portrait; margin: 0; }
             * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -269,6 +294,11 @@ export function gerarHtmlCartaz(p) {
               overflow-wrap: anywhere;
             }
 
+            /* Não haverá aula */
+            .destino-section.sem-aula { padding: 44px 24px; }
+            .sem-aula-texto { font-size: 92px; font-weight: 900; color: #fff; line-height: 1.05; text-transform: uppercase; }
+            .sem-aula-data { background: #fff; color: #0F172A; border-radius: 10px; font-size: 30px; font-weight: 900; padding: 14px 28px; }
+
             /* Aviso opcional */
             .aviso-box {
               border: 4px solid #0F172A;
@@ -344,6 +374,8 @@ export function gerarHtmlCartaz(p) {
             .denso .field-value.small { font-size: 15px; }
             .denso .destino-section { padding: 16px 20px 18px; gap: 12px; }
             .denso .destino-numero { min-height: 140px; }
+            .denso .destino-section.sem-aula { padding: 24px 20px; }
+            .denso .sem-aula-texto { font-size: 72px; }
             .denso .aviso-texto { font-size: 24px; }
 
             @media print {
@@ -363,7 +395,7 @@ export function gerarHtmlCartaz(p) {
             <!-- Faixa de atenção -->
             <div class="atencao-bar">
               <div class="atencao-icon">⚠</div>
-              <div class="atencao-text">Atenção — Aviso de Troca de Sala</div>
+              <div class="atencao-text">Atenção — ${tituloJanela}</div>
             </div>
 
             <!-- Corpo -->
@@ -379,31 +411,18 @@ export function gerarHtmlCartaz(p) {
                 ${blocoProfessor ? `<hr class="divider">${blocoProfessor}` : ''}
                 <hr class="divider">
                 <div class="field">
-                  <div class="field-label">Sala de Origem</div>
+                  <div class="field-label">${semAula ? 'Sala' : 'Sala de Origem'}</div>
                   <div class="field-value small">Sala ${salaOrigem}</div>
                 </div>
               </div>
 
-              <!-- Destino — Prédio primeiro, depois Sala -->
-              <div class="destino-section">
-                <div class="destino-label">Foi transferida para</div>
-                <div class="destino-grade">
-                  <div class="destino-bloco">
-                    <div class="destino-titulo">Prédio</div>
-                    <div class="destino-numero" style="font-size: ${tamanhoDoDestino(predioTexto)}px">${predioDestino}</div>
-                  </div>
-                  <div class="destino-bloco">
-                    <div class="destino-titulo">Sala</div>
-                    <div class="destino-numero" style="font-size: ${tamanhoDoDestino(salaTexto)}px">${salaDestino}</div>
-                  </div>
-                </div>
-              </div>
+              ${blocoDestino}
               ${blocoAviso}
 
               <!-- Períodos -->
               <div class="periodos-section">
                 <div class="periodos-badge">
-                  ${dataAula} &nbsp;·&nbsp; PERÍODOS: ${periodos} &nbsp;·&nbsp; ${horario}
+                  ${semAula ? '' : `${dataAula} &nbsp;·&nbsp; `}PERÍODOS: ${periodos} &nbsp;·&nbsp; ${horario}
                 </div>
               </div>
 
