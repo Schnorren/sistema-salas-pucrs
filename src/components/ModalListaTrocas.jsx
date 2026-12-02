@@ -44,6 +44,7 @@ export default function ModalListaTrocas({ itens, ate, canEditGrade, desfazendoC
                     {nome}
                     {registro.motivo && <span style={{ color: 'var(--muted)' }}> · Motivo: {registro.motivo}</span>}
                   </div>
+                  {registro.aviso && <div style={{ marginTop: '4px', fontSize: '13px', color: 'var(--text)' }}>📣 Aviso: <b>{registro.aviso}</b></div>}
                   {!bloco && (
                     <div style={{ marginTop: '4px', fontSize: '12px', color: 'var(--muted)' }}>
                       ⚠️ Esta aula não está mais na grade atual (a grade foi reimportada).

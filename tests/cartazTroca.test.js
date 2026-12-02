@@ -14,7 +14,9 @@ test('cartaz traz a data da aula (PT e EN) e só os períodos que mudam', () => 
   const html = gerarHtmlCartaz(base);
   assert.match(html, /Segunda-feira, 09\/11\/2026 &nbsp;·&nbsp; PERÍODOS: LM &nbsp;·&nbsp; 19:15 às 20:45/);
   assert.match(html, /Monday, November 9, 2026 only · Periods: LM \(19:15 to 20:45\)/);
-  assert.match(html, /<div class="destino-sala">410<\/div>/);
+  // Prédio primeiro, depois sala — também na linha em inglês
+  assert.match(html, /Prédio<\/div>\s*<div class="destino-numero"[^>]*>32<\/div>[\s\S]*Sala<\/div>\s*<div class="destino-numero"[^>]*>410<\/div>/);
+  assert.match(html, /to Building 32, Room 410/);
   assert.match(html, /Sala 205/);
   assert.match(html, /COD \/ CRED/);
   assert.doesNotMatch(html, /PROFESSOR/); // campo vazio não aparece
@@ -33,4 +35,17 @@ test('logo do Living 360 só no prédio 15; nos outros, o nome do prédio', () =
   const outro = gerarHtmlCartaz({ ...base, nomePredio: 'Prédio 32 <b>' });
   assert.doesNotMatch(outro, /<img class="header-logo-living360"/);
   assert.match(outro, /<div class="header-predio">Prédio 32 &lt;b&gt;<\/div>/);
+});
+
+test('aviso opcional: só aparece quando preenchido, escapado', () => {
+  assert.doesNotMatch(gerarHtmlCartaz(base), /<div class="aviso-box">/);
+  assert.doesNotMatch(gerarHtmlCartaz({ ...base, aviso: '   ' }), /<div class="aviso-box">/);
+  const html = gerarHtmlCartaz({ ...base, aviso: 'Ponto de encontro na <Panvel>' });
+  assert.match(html, /<div class="aviso-texto">Ponto de encontro na &lt;Panvel&gt;<\/div>/);
+});
+
+test('destino com texto longo usa letra menor', () => {
+  const html = gerarHtmlCartaz({ ...base, salaDestino: 'Auditório Térreo' });
+  assert.match(html, /style="font-size: 130px">32</);
+  assert.match(html, /style="font-size: 34px">Auditório Térreo</);
 });

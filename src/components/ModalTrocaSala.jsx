@@ -1,7 +1,11 @@
 import { useState } from 'react';
 import { useCelular } from '../hooks/useCelular';
 import { periodosAfetadosPelaTroca, horarioDosPeriodos, dataPorExtenso } from '../utils/aulasDoDia';
+import { limparPredio, limparSala } from '../utils/destinoTroca';
 import { OVERLAY, CARTAO, ROTULO, CAMPO, BOTAO, BOTAO_PRIMARIO } from '../utils/estilosModalTroca';
+
+// Limite do aviso opcional: no cartaz ele ocupa até duas linhas grandes.
+const MAX_AVISO_TROCA = 90;
 
 // Formulário da troca de sala: o essencial primeiro (data, períodos, destino)
 // e os dados que só servem ao cartaz recolhidos. O destino é texto livre de
@@ -17,6 +21,7 @@ export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, o
     predio: registro?.predio_destino ?? '',
     sala: registro?.sala_destino ?? '',
     motivo: registro?.motivo ?? '',
+    aviso: registro?.aviso ?? '',
     nomeAulaEditado: registro?.nome_aula_editado || aula.nomeAula || aula.nome || '',
     professor: registro?.professor ?? '',
     codCred: registro?.cod_cred || aula.codCred || '',
@@ -32,12 +37,23 @@ export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, o
     return { ...f, periodosSelecionados: marcado ? f.periodosSelecionados.filter(x => x !== p) : [...f.periodosSelecionados, p] };
   });
 
+  // Ao sair do campo, "Prédio 20" vira "20": quem digita vê o que será gravado.
+  const ajustar = (campo, limparCampo) => () => setForm(f => ({ ...f, [campo]: limparCampo(f[campo]) }));
+
   const selecionados = aula.periodos.filter(p => form.periodosSelecionados.includes(p));
 
   const enviar = (e) => {
     e.preventDefault();
     const imprimir = e.nativeEvent?.submitter?.dataset?.acao === 'imprimir';
-    onSalvar({ ...form, periodosSelecionados: selecionados }, { imprimir });
+    // Enter não passa pelo onBlur: limpa aqui também. Se sobrar vazio (digitaram
+    // só "sala"), o campo fica em branco e o `required` cobra no próximo envio.
+    const predio = limparPredio(form.predio);
+    const sala = limparSala(form.sala);
+    if (!predio || !sala) {
+      setForm(f => ({ ...f, predio, sala }));
+      return;
+    }
+    onSalvar({ ...form, predio, sala, periodosSelecionados: selecionados }, { imprimir });
   };
 
   return (
@@ -93,17 +109,22 @@ export default function ModalTrocaSala({ aula, registro, salvando, onCancelar, o
           )}
         </div>
 
-        <span style={ROTULO}>PARA ONDE?</span>
+        <span style={ROTULO}>PARA ONDE? <span style={{ fontWeight: 'normal', opacity: 0.7 }}>(só o número, ex.: 32 e 301)</span></span>
         <div style={{ display: 'flex', gap: '15px', marginBottom: '15px' }}>
           <label style={{ flex: 1 }}>
             <span style={{ ...ROTULO, fontWeight: 'normal' }}>Prédio</span>
-            <input autoFocus={!celular} type="text" inputMode={celular ? 'numeric' : undefined} placeholder="Ex: 32" value={form.predio} onChange={alterar('predio')} style={CAMPO} required />
+            <input autoFocus={!celular} type="text" inputMode={celular ? 'numeric' : undefined} placeholder="Ex: 32" value={form.predio} onChange={alterar('predio')} onBlur={ajustar('predio', limparPredio)} style={CAMPO} required />
           </label>
           <label style={{ flex: 1 }}>
             <span style={{ ...ROTULO, fontWeight: 'normal' }}>Sala</span>
-            <input type="text" inputMode={celular ? 'numeric' : undefined} placeholder="Ex: 301" value={form.sala} onChange={alterar('sala')} style={CAMPO} required />
+            <input type="text" inputMode={celular ? 'numeric' : undefined} placeholder="Ex: 301" value={form.sala} onChange={alterar('sala')} onBlur={ajustar('sala', limparSala)} style={CAMPO} required />
           </label>
         </div>
+
+        <label style={{ display: 'block', marginBottom: '15px' }}>
+          <span style={ROTULO}>AVISO NO CARTAZ <span style={{ fontWeight: 'normal', opacity: 0.7 }}>(opcional, sai em destaque)</span></span>
+          <input type="text" placeholder="Ex: Ponto de encontro na Panvel" maxLength={MAX_AVISO_TROCA} value={form.aviso} onChange={alterar('aviso')} style={CAMPO} />
+        </label>
 
         <label style={{ display: 'block', marginBottom: '18px' }}>
           <span style={ROTULO}>MOTIVO <span style={{ fontWeight: 'normal', opacity: 0.7 }}>(controle interno, não sai no cartaz)</span></span>

@@ -40,6 +40,7 @@ export default function PainelSala({ sala, dia, periodo, ehAgora, situacao, chav
                 <div className="cel-troca">
                     <b>🔁 Trocada para o prédio {troca.predio_destino} · sala {troca.sala_destino}</b><br />
                     Períodos <b style={{ color: 'var(--text)', fontFamily: 'var(--mono)' }}>{afetados.join(' ')}</b> · {horarioDosPeriodos(afetados)}
+                    {troca.aviso && <div style={{ color: 'var(--text)' }}>📣 {troca.aviso}</div>}
                     {troca.motivo && <div style={{ color: 'var(--text2)' }}>Motivo: {troca.motivo}</div>}
                 </div>
             )}

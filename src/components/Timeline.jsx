@@ -18,6 +18,7 @@ import { imprimirCartazTroca } from '../utils/cartazTroca';
 import ModalAulaTroca from './ModalAulaTroca';
 import ModalTrocaSala from './ModalTrocaSala';
 import ModalListaTrocas from './ModalListaTrocas';
+import { limparPredio, limparSala } from '../utils/destinoTroca';
 import logoPucrs from '../assets/logos/pucrs.jpeg';
 import logoLiving360 from '../assets/logos/living360.jpeg';
 
@@ -46,9 +47,10 @@ const camposDaTroca = (aula, form) => {
   const marcados = aula.periodos.filter(p => form.periodosSelecionados?.includes(p));
   const periodos = marcados.length ? marcados : aula.periodos; // nada marcado → bloco inteiro (não deveria ocorrer)
   return {
-    predio_destino: limpar(form.predio),
-    sala_destino: limpar(form.sala),
+    predio_destino: limparPredio(form.predio),
+    sala_destino: limparSala(form.sala),
     motivo: limpar(form.motivo),
+    aviso: limpar(form.aviso) || null,
     nome_aula_editado: limpar(form.nomeAulaEditado) || aula.nomeAula || aula.nome || '',
     professor: limpar(form.professor) || null,
     cod_cred: limpar(form.codCred) || null,
@@ -415,6 +417,7 @@ export default function Timeline({ session, acesso, canEditGrade = false, initia
       professor: registro.professor,
       predioDestino: registro.predio_destino,
       salaDestino: registro.sala_destino,
+      aviso: registro.aviso,
       salaOrigem: aula.sala,
       periodos: afetados.join(''),
       horario: horarioDosPeriodos(afetados),
