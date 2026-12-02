@@ -12,6 +12,7 @@
 // Imports com extensão .js: este arquivo também roda no `node --test`.
 import { PERIODS, PERIOD_END_TIMES, extractPeriodCode, isInternalClass, separarCodigosPeriodo } from '../../backend_core/utils/timeHelpers.js';
 import { valeNaData, datasDoAviso } from '../../backend_core/utils/avisosRegras.js';
+import { limparPredio, limparSala } from './destinoTroca.js';
 
 export const IDX_PERIODO = Object.fromEntries(PERIODS.map((p, i) => [p.code, i]));
 
@@ -117,7 +118,10 @@ export const trocasVigentes = (registros, proximosDias) => {
   for (const registro of registros || []) {
     const chave = String(registro?.aula_unique_key || '');
     const semana = semanaDoDia[chave.split('-')[0]];
-    if (semana && String(registro.semana).slice(0, 10) === semana) vigentes[chave] = registro;
+    if (semana && String(registro.semana).slice(0, 10) === semana) {
+      // Registros antigos com "Prédio 20"/"Sala 200" no campo saem limpos em todas as telas.
+      vigentes[chave] = { ...registro, predio_destino: limparPredio(registro.predio_destino), sala_destino: limparSala(registro.sala_destino) };
+    }
   }
   return vigentes;
 };

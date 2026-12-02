@@ -31,6 +31,8 @@ const ORDEM = [
   'trocas_sala_semana.sql',
   'trocas_sala_predio_unique.sql',
   'trocas_sala_replica_identity.sql',
+  // Aviso opcional que sai no cartaz da troca
+  'trocas_sala_aviso.sql',
   'contatos.sql',
   'contatos_seed.sql',
   'emprestimos_v2.sql',

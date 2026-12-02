@@ -70,6 +70,7 @@ export default function ModalAulaTroca({ aula, registros = [], temLivres, chaves
                 Períodos <b style={{ fontFamily: 'var(--mono)' }}>{afetados.join(' ')}</b> · {horarioDosPeriodos(afetados)}
                 {parcial && registros.length === 1 ? ` (os demais continuam na sala ${aula.sala})` : ''}
               </div>
+              {registro.aviso && <div>📣 Aviso no cartaz: <b>{registro.aviso}</b></div>}
               {registro.motivo && <div style={{ color: 'var(--muted)' }}>Motivo: {registro.motivo}</div>}
               <div className="modal-acoes" style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '8px', flexWrap: 'wrap' }}>
                 <button type="button" className="so-computador" onClick={() => onImprimir({ chave, registro })} style={BOTAO}>🖨️ Reimprimir</button>

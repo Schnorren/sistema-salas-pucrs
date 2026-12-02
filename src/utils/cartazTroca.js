@@ -18,6 +18,17 @@ const dataEmIngles = (dia, iso) => {
   return a && m && d ? `${DAYS_EN[dia] || dia}, ${MESES_EN[m - 1]} ${d}, ${a}` : (DAYS_EN[dia] || dia || '');
 };
 
+// Prédio e sala de destino são texto livre e dividem a folha lado a lado: o
+// corpo da letra diminui conforme o texto cresce, para não estourar o bloco.
+const tamanhoDoDestino = (texto) => {
+  const n = texto.length;
+  if (n <= 3) return 130;
+  if (n === 4) return 104;
+  if (n <= 6) return 72;
+  if (n <= 10) return 48;
+  return 34;
+};
+
 // Logo do Living 360 só para o prédio 15; nos demais, o nome do prédio em texto.
 const ehLiving360 = (nomePredio) => /living\s*360/i.test(nomePredio) || /(^|\D)15(\D|$)/.test(nomePredio);
 
@@ -29,6 +40,7 @@ const ehLiving360 = (nomePredio) => /living\s*360/i.test(nomePredio) || /(^|\D)1
  * @param {string} p.predioDestino
  * @param {string} p.salaDestino
  * @param {string} p.salaOrigem
+ * @param {string} [p.aviso]        recado opcional em destaque ("Ponto de encontro na Panvel")
  * @param {string} p.periodos       "LM" (só os períodos que mudam)
  * @param {string} p.horario        "19:15 às 20:45"
  * @param {string} p.dia            "Segunda"
@@ -41,8 +53,11 @@ export function gerarHtmlCartaz(p) {
   const nomeAula      = escaparHtml(String(p.nomeAula ?? '').trim());
   const codCred       = escaparHtml(String(p.codCred ?? '').trim());
   const professor     = escaparHtml(String(p.professor ?? '').trim());
-  const predioDestino = escaparHtml(String(p.predioDestino ?? '').trim());
-  const salaDestino   = escaparHtml(String(p.salaDestino ?? '').trim());
+  const predioTexto   = String(p.predioDestino ?? '').trim();
+  const salaTexto     = String(p.salaDestino ?? '').trim();
+  const predioDestino = escaparHtml(predioTexto);
+  const salaDestino   = escaparHtml(salaTexto);
+  const aviso         = escaparHtml(String(p.aviso ?? '').trim());
   const periodos      = escaparHtml(p.periodos);
   const horario       = escaparHtml(p.horario);
   const salaOrigem    = escaparHtml(p.salaOrigem);
@@ -63,7 +78,7 @@ export function gerarHtmlCartaz(p) {
   const partesEN = [`Class: ${nomeAula}`];
   if (codCred)   partesEN.push(`Code/Credits: ${codCred}`);
   if (professor) partesEN.push(`Instructor: ${professor}`);
-  partesEN.push(`has been moved from Room ${salaOrigem} to Room ${salaDestino}, Building ${predioDestino}`);
+  partesEN.push(`has been moved from Room ${salaOrigem} to Building ${predioDestino}, Room ${salaDestino}`);
   partesEN.push(`${dataAulaEN} only · Periods: ${periodos} (${horario.replace(' às ', ' to ')})`);
   const linhaEN = partesEN.join(' · ');
 
@@ -78,6 +93,12 @@ export function gerarHtmlCartaz(p) {
         <div class="field-label">PROFESSOR</div>
         <div class="field-value">${professor}</div>
       </div>` : '';
+
+  const blocoAviso = aviso ? `
+              <div class="aviso-box">
+                <div class="aviso-label">Aviso</div>
+                <div class="aviso-texto">${aviso}</div>
+              </div>` : '';
 
   return `
       <!DOCTYPE html>
@@ -189,42 +210,87 @@ export function gerarHtmlCartaz(p) {
               border-top: 1px solid #E2E8F0;
             }
 
-            /* Caixa destino — centralizada, destaque total */
+            /* Caixa destino — Prédio e depois Sala, lado a lado e do mesmo tamanho */
             .destino-section {
               background: linear-gradient(135deg, #DC2626 0%, #9B1C1C 100%);
               border-radius: 12px;
-              padding: 36px 24px;
+              padding: 26px 24px 30px;
               display: flex;
               flex-direction: column;
               align-items: center;
-              gap: 10px;
+              gap: 18px;
               text-align: center;
             }
 
             .destino-label {
-              font-size: 13px;
-              font-weight: 700;
-              color: rgba(255,255,255,0.8);
+              font-size: 22px;
+              font-weight: 800;
+              color: #fff;
               letter-spacing: 2px;
               text-transform: uppercase;
             }
 
-            .destino-sala {
-              font-size: 110px;
-              font-weight: 900;
-              color: #fff;
-              line-height: 1;
-              letter-spacing: -4px;
+            .destino-grade {
+              display: grid;
+              grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+              gap: 18px;
+              width: 100%;
             }
 
-            .destino-predio {
-              font-size: 22px;
-              font-weight: 600;
-              color: rgba(255,255,255,0.9);
-              background: rgba(0,0,0,0.2);
-              padding: 6px 20px;
-              border-radius: 20px;
-              margin-top: 4px;
+            .destino-bloco {
+              background: #fff;
+              border-radius: 10px;
+              overflow: hidden;
+              display: flex;
+              flex-direction: column;
+            }
+
+            .destino-titulo {
+              background: #0F172A;
+              color: #fff;
+              font-size: 32px;
+              font-weight: 900;
+              letter-spacing: 6px;
+              text-transform: uppercase;
+              padding: 12px 6px;
+            }
+
+            .destino-numero {
+              flex: 1;
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              min-height: 190px;
+              padding: 8px;
+              font-weight: 900;
+              line-height: 1;
+              letter-spacing: -2px;
+              color: #0F172A;
+              overflow-wrap: anywhere;
+            }
+
+            /* Aviso opcional */
+            .aviso-box {
+              border: 4px solid #0F172A;
+              border-radius: 10px;
+              background: #FEF08A;
+              padding: 12px 20px 16px;
+              text-align: center;
+            }
+
+            .aviso-label {
+              font-size: 13px;
+              font-weight: 800;
+              letter-spacing: 3px;
+              text-transform: uppercase;
+              margin-bottom: 6px;
+            }
+
+            .aviso-texto {
+              font-size: 30px;
+              font-weight: 900;
+              line-height: 1.2;
+              overflow-wrap: anywhere;
             }
 
             /* Badge de períodos */
@@ -267,6 +333,19 @@ export function gerarHtmlCartaz(p) {
             .footer-left { font-size: 10px; color: #64748B; }
             .footer-right { font-size: 10px; color: #94A3B8; font-style: italic; }
 
+            /* Muito texto (nome longo, professor, aviso): aperta para caber numa folha.
+               Ligado pelo script abaixo só quando a página passaria de um A4. */
+            .denso .header { padding: 12px 36px; }
+            .denso .atencao-bar { padding: 12px 36px; }
+            .denso .atencao-text { font-size: 28px; }
+            .denso .body { padding: 18px 36px; gap: 14px; }
+            .denso .aula-section { padding: 12px 20px; gap: 7px; }
+            .denso .field-value { font-size: 19px; }
+            .denso .field-value.small { font-size: 15px; }
+            .denso .destino-section { padding: 16px 20px 18px; gap: 12px; }
+            .denso .destino-numero { min-height: 140px; }
+            .denso .aviso-texto { font-size: 24px; }
+
             @media print {
               body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             }
@@ -305,12 +384,21 @@ export function gerarHtmlCartaz(p) {
                 </div>
               </div>
 
-              <!-- Destino — centralizado e em destaque -->
+              <!-- Destino — Prédio primeiro, depois Sala -->
               <div class="destino-section">
-                <div class="destino-label">Foi transferida para a sala</div>
-                <div class="destino-sala">${salaDestino}</div>
-                <div class="destino-predio">Prédio ${predioDestino}</div>
+                <div class="destino-label">Foi transferida para</div>
+                <div class="destino-grade">
+                  <div class="destino-bloco">
+                    <div class="destino-titulo">Prédio</div>
+                    <div class="destino-numero" style="font-size: ${tamanhoDoDestino(predioTexto)}px">${predioDestino}</div>
+                  </div>
+                  <div class="destino-bloco">
+                    <div class="destino-titulo">Sala</div>
+                    <div class="destino-numero" style="font-size: ${tamanhoDoDestino(salaTexto)}px">${salaDestino}</div>
+                  </div>
+                </div>
               </div>
+              ${blocoAviso}
 
               <!-- Períodos -->
               <div class="periodos-section">
@@ -335,7 +423,12 @@ export function gerarHtmlCartaz(p) {
             // print() é assíncrono em alguns navegadores — fechar a janela logo
             // após chamá-lo cancelava o diálogo. onafterprint fecha só ao concluir
             // (ou cancelar) a impressão.
-            window.onload = () => { window.focus(); window.print(); };
+            window.onload = () => {
+              // 297mm ≈ 1123px: acima disso sairia uma segunda folha
+              if (document.body.scrollHeight > 1124) document.body.classList.add('denso');
+              window.focus();
+              window.print();
+            };
             window.onafterprint = () => window.close();
           </script>
         </body>
