@@ -17,6 +17,25 @@ test('tira a palavra "sala" repetida', () => {
   }
 });
 
+test('número escrito por extenso, abreviado ou com pontuação', () => {
+  const variacoes = (w) => [
+    `${w} número 20`, `${w} numero 20`, `${w} núm 20`, `${w} num. 20`, `${w} nro 20`, `${w} nr. 20`, `${w} n° 20`, `${w} no 20`,
+    `${w} n 20`, `${w}s 20`, `${w} do 20`, `${w} de 20`, `${w} #20`, `${w}-20`, `${w}_20`, `${w}=20`, `${w}/20`, `${w} - 20`,
+    `${w}   20`, `${w} 20.`, `${w} 20,`, `(${w} 20)`, `#20`, `nº 20`, `número 20`, `20 ${w}`, `  ${w.toUpperCase()} Nº20  `,
+  ];
+  for (const w of ['prédio', 'predio', 'Prédio']) for (const v of variacoes(w)) assert.equal(limparPredio(v), '20', v);
+  for (const w of ['sala', 'Sala']) for (const v of variacoes(w)) assert.equal(limparSala(v), '20', v);
+  assert.equal(limparSala('sala de aula 200'), '200');
+  assert.equal(limparPredio('Pre\u0301dio 20'), '20'); // acento decomposto (colado de outro programa)
+});
+
+test('prédio e sala escritos juntos num campo só', () => {
+  for (const v of ['prédio 20 sala 200', 'Predio 20, Sala 200', 'prédio 20 - sala 200', '20 sala 200']) {
+    assert.equal(limparPredio(v), '20', v);
+    assert.equal(limparSala(v), '200', v);
+  }
+});
+
 test('nomes que não são a palavra repetida ficam como estão', () => {
   assert.equal(limparSala('Salão Nobre'), 'Salão Nobre');
   assert.equal(limparSala('Auditório Térreo'), 'Auditório Térreo');
@@ -24,6 +43,10 @@ test('nomes que não são a palavra repetida ficam como estão', () => {
   assert.equal(limparPredio('Parque Esportivo'), 'Parque Esportivo');
   assert.equal(limparPredio('Living 360'), 'Living 360');
   assert.equal(limparSala('sala'), '');
+  assert.equal(limparSala('203A'), '203A');
+  assert.equal(limparSala('200/201'), '200/201');
+  assert.equal(limparSala('Auditório (térreo)'), 'Auditório (térreo)');
+  assert.equal(limparPredio('32 Bloco B'), '32 Bloco B');
   assert.equal(limparPredio(undefined), '');
 });
 

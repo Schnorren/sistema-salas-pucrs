@@ -10,6 +10,7 @@ import { useCelular } from '../hooks/useCelular';
 import { ROTAS } from '../rotas';
 import PainelSala from './celular/PainelSala';
 import Icone from './celular/Icone';
+import { seloDaTroca } from '../utils/destinoTroca';
 
 const DAYS_PT = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
 const ALL_DAYS = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
@@ -107,7 +108,7 @@ export default function LiveMap({ acesso, canEditGrade = false, chaves = null, o
       y: e.clientY - 10,
       sala: sala.numero,
       info: sala.troca
-        ? `🔁 Transferida para o prédio ${sala.troca.predio_destino}, sala ${sala.troca.sala_destino} · ${sala.disciplina}`
+        ? `${sala.troca.cancelada ? '🚫 Não haverá aula' : `🔁 Transferida para o prédio ${sala.troca.predio_destino}, sala ${sala.troca.sala_destino}`} · ${sala.disciplina}`
         : (sala.ocupada ? sala.disciplina : 'Sala Livre')
     });
   };
@@ -160,7 +161,7 @@ export default function LiveMap({ acesso, canEditGrade = false, chaves = null, o
         <div className="cel-contagem">
           <span className="g"><b>{livres}</b>{livres === 1 ? 'livre' : 'livres'}</span>
           <span className="a"><b>{ocupadas}</b>{ocupadas === 1 ? 'ocupada' : 'ocupadas'}</span>
-          <span className="r"><b>{trocadas}</b>{trocadas === 1 ? 'trocada' : 'trocadas'}</span>
+          <span className="r"><b>{trocadas}</b>{trocadas === 1 ? 'alterada' : 'alteradas'}</span>
         </div>
 
         {dataProcessed.andares.map(andar => (
@@ -176,16 +177,16 @@ export default function LiveMap({ acesso, canEditGrade = false, chaves = null, o
                   type="button"
                   className={`room-tile ${sala.ocupada ? 'busy' : 'free'}`}
                   onClick={() => setSalaAberta(sala.numero)}
-                  aria-label={`Sala ${sala.numero}: ${sala.troca ? 'trocada' : sala.ocupada ? 'ocupada' : 'livre'}`}
+                  aria-label={`Sala ${sala.numero}: ${sala.troca ? (sala.troca.cancelada ? 'sem aula' : 'trocada') : sala.ocupada ? 'ocupada' : 'livre'}`}
                   style={sala.troca ? { position: 'relative', paddingTop: '22px', borderColor: 'var(--red)', background: 'rgba(239, 68, 68, 0.12)' } : undefined}
                 >
                   {sala.troca && (
                     <div style={{ position: 'absolute', top: 0, left: 0, right: 0, background: 'var(--red)', color: '#fff', fontSize: '9.5px', fontWeight: 'bold', textAlign: 'center', padding: '2px 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      🔁 P.{sala.troca.predio_destino} · SL.{sala.troca.sala_destino}
+                      {seloDaTroca(sala.troca)}
                     </div>
                   )}
                   <div className="rt-n">{sala.numero}</div>
-                  <div className="rt-s" style={sala.troca ? { color: 'var(--red)' } : undefined}>{sala.troca ? 'Trocada' : sala.ocupada ? 'Ocupada' : 'Livre'}</div>
+                  <div className="rt-s" style={sala.troca ? { color: 'var(--red)' } : undefined}>{sala.troca ? (sala.troca.cancelada ? 'Sem aula' : 'Trocada') : sala.ocupada ? 'Ocupada' : 'Livre'}</div>
                   {/* Só o nome: no bloco estreito o código (97316-04/1) tomaria o espaço */}
                   <div className="rt-c">{sala.ocupada ? parsearNomeAula(sala.disciplina).nomeAula : '—'}</div>
                 </button>
@@ -244,11 +245,11 @@ export default function LiveMap({ acesso, canEditGrade = false, chaves = null, o
                 >
                   {sala.troca && (
                     <div style={{ position: 'absolute', top: 0, left: 0, right: 0, background: 'var(--red)', color: '#fff', fontSize: '9px', fontWeight: 'bold', textAlign: 'center', padding: '2px 0', borderRadius: '4px 4px 0 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      🔁 P.{sala.troca.predio_destino} - SL.{sala.troca.sala_destino}
+                      {seloDaTroca(sala.troca, ' - ')}
                     </div>
                   )}
                   <div className="rt-n">{sala.numero}</div>
-                  <div className="rt-s" style={sala.troca ? { color: 'var(--red)' } : undefined}>{sala.troca ? 'Trocada' : sala.ocupada ? 'Ocupada' : 'Livre'}</div>
+                  <div className="rt-s" style={sala.troca ? { color: 'var(--red)' } : undefined}>{sala.troca ? (sala.troca.cancelada ? 'Sem aula' : 'Trocada') : sala.ocupada ? 'Ocupada' : 'Livre'}</div>
                   <div className="rt-c">{sala.ocupada ? (sala.disciplina.length > 40 ? sala.disciplina.substring(0, 40) + '...' : sala.disciplina) : '—'}</div>
                 </div>
               ))}

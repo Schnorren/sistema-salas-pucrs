@@ -33,6 +33,8 @@ const ORDEM = [
   'trocas_sala_replica_identity.sql',
   // Aviso opcional que sai no cartaz da troca
   'trocas_sala_aviso.sql',
+  // "Não haverá aula" (registro de troca sem destino)
+  'trocas_sala_cancelamento.sql',
   'contatos.sql',
   'contatos_seed.sql',
   'emprestimos_v2.sql',

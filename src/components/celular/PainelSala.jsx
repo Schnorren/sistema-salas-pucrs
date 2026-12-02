@@ -1,5 +1,6 @@
 import PainelInferior from './PainelInferior';
 import Icone from './Icone';
+import { resumoDaTroca } from '../../utils/destinoTroca';
 import { periodosAfetadosPelaTroca, horarioDosPeriodos } from '../../utils/aulasDoDia';
 
 const dataBR = (iso) => (typeof iso === 'string' && iso.includes('-') ? iso.split('-').reverse().join('/') : '');
@@ -21,7 +22,7 @@ const Bloco = ({ rotulo, bloco, agora }) => (
 export default function PainelSala({ sala, dia, periodo, ehAgora, situacao, chaves, canEditGrade, onFechar, onVerDia, onTrocar }) {
     const { atual, troca, proxima } = situacao;
     const status = troca ? 'trocada' : atual ? 'ocupada' : 'livre';
-    const rotuloStatus = { trocada: 'Trocada', ocupada: ehAgora ? 'Ocupada agora' : 'Ocupada', livre: ehAgora ? 'Livre agora' : 'Livre' }[status];
+    const rotuloStatus = { trocada: troca?.cancelada ? 'Sem aula' : 'Trocada', ocupada: ehAgora ? 'Ocupada agora' : 'Ocupada', livre: ehAgora ? 'Livre agora' : 'Livre' }[status];
     const afetados = troca ? periodosAfetadosPelaTroca(troca, atual.periodos) : [];
 
     return (
@@ -38,7 +39,7 @@ export default function PainelSala({ sala, dia, periodo, ehAgora, situacao, chav
             {atual && <Bloco rotulo={ehAgora ? 'Agora' : `No período ${periodo}`} bloco={atual} agora />}
             {troca && (
                 <div className="cel-troca">
-                    <b>🔁 Trocada para o prédio {troca.predio_destino} · sala {troca.sala_destino}</b><br />
+                    <b>{troca.cancelada ? '🚫' : '🔁'} {resumoDaTroca(troca)}</b><br />
                     Períodos <b style={{ color: 'var(--text)', fontFamily: 'var(--mono)' }}>{afetados.join(' ')}</b> · {horarioDosPeriodos(afetados)}
                     {troca.aviso && <div style={{ color: 'var(--text)' }}>📣 {troca.aviso}</div>}
                     {troca.motivo && <div style={{ color: 'var(--text2)' }}>Motivo: {troca.motivo}</div>}
@@ -69,7 +70,7 @@ export default function PainelSala({ sala, dia, periodo, ehAgora, situacao, chav
                 <button type="button" className="cel-botao" onClick={onVerDia}>Ver o dia da sala</button>
                 {canEditGrade && atual && (
                     <button type="button" className="cel-botao primario" onClick={() => onTrocar(atual.chave, { editar: !troca })}>
-                        {troca ? 'Ver a troca' : '🔁 Trocar de sala'}
+                        {troca ? 'Ver detalhes' : '🔁 Trocar de sala'}
                     </button>
                 )}
             </div>
